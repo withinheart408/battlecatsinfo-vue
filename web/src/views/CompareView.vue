@@ -27,7 +27,6 @@ import { NAlert, NButton, NSelect, NSpin } from '@/ui'
 import type { SelectOption } from '@/ui'
 import CatSearchInput from '@/components/CatSearchInput.vue'
 
-const ADD_RESULT_LIMIT = 12
 const ADD_FORM_OPTIONS: SelectOption[] = [
   { label: '最高型態', value: 5 },
   { label: '第一型態', value: 1 },
@@ -192,7 +191,7 @@ function initFromRoute() {
 
 const addResults = computed(() => {
   if (!query.value.trim() || !allCats.value) return []
-  return searchCatList(allCats.value, query.value, ADD_RESULT_LIMIT)
+  return searchCatList(allCats.value, query.value)
 })
 
 function showAddNotice(message: string) {
@@ -642,6 +641,7 @@ onMounted(async () => {
         </div>
 
         <div v-if="query.trim()" class="add-results-wrap">
+          <p v-if="addResults.length" class="muted add-count">共 {{ addResults.length }} 筆符合，全部列出（可上下捲動）</p>
           <button
             v-for="cat in addResults"
             :key="cat.id"
@@ -888,6 +888,12 @@ onMounted(async () => {
   border-top: 1px solid var(--border);
   max-height: 19rem;
   overflow-y: auto;
+}
+
+.add-count {
+  margin: 0 0 0.15rem;
+  padding: 0 0.45rem;
+  font-size: 0.78rem;
 }
 
 .add-result {

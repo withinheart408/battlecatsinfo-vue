@@ -9,7 +9,7 @@ import {
   displayRange,
   displaySpeed,
 } from '@/domain/generated/common.mjs'
-import { searchCatList } from '@/lib/catSearch'
+import { isSummonSpirit, searchCatList } from '@/lib/catSearch'
 import {
   ATK_KB_REVENGE,
   ATK_LD,
@@ -27,6 +27,7 @@ import { NAlert, NButton, NSelect, NSpin } from '@/ui'
 import type { SelectOption } from '@/ui'
 import CatSearchInput from '@/components/CatSearchInput.vue'
 
+const ADD_RESULT_LIMIT = 12
 const ADD_FORM_OPTIONS: SelectOption[] = [
   { label: '最高型態', value: 5 },
   { label: '第一型態', value: 1 },
@@ -191,7 +192,7 @@ function initFromRoute() {
 
 const addResults = computed(() => {
   if (!query.value.trim() || !allCats.value) return []
-  return searchCatList(allCats.value, query.value, 8)
+  return searchCatList(allCats.value, query.value, ADD_RESULT_LIMIT)
 })
 
 function showAddNotice(message: string) {
@@ -656,7 +657,9 @@ onMounted(async () => {
               loading="lazy"
             />
             <span class="add-name">{{ displayName(cat) }}</span>
-            <span class="add-meta">#{{ cat.id }} · {{ cat.forms.length }} 種型態</span>
+            <span class="add-meta">
+              #{{ cat.id }} · {{ isSummonSpirit(cat) ? '召喚精靈' : `${cat.forms.length} 種型態` }}
+            </span>
           </button>
           <p v-if="!addResults.length" class="muted add-empty">找不到符合的貓咪，換個關鍵字或輸入 ID 試試。</p>
         </div>

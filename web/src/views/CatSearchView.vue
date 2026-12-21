@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { config, numStr, numStrT, round } from '@/domain/generated/common.mjs'
-import { createCatQueryMatcher, type CatQueryMatcher } from '@/lib/catSearch'
+import { createCatQueryMatcher, searchCatMatches } from '@/lib/catSearch'
 import { useCatalogStore } from '@/stores/catalog'
 import { MAX_COMPARE, useCompareStore } from '@/stores/compare'
 import { usePrefsStore } from '@/stores/prefs'
@@ -129,30 +129,46 @@ const sortedField = computed(() => {
   return { key: s, dir: -1 }
 })
 
-function rankByRelevance(rows: CatRow[], matcher: CatQueryMatcher): CatRow[] {
-  // Keep an explicit table-column sort when the user picked one.
-  if (sortedField.value.key) return rows
-  return rows
-    .map((row, index) => ({
-      row,
-      index,
-      score: formSelect.value === 0
-        ? matcher.scoreForm(row.form)
-        : matcher.scoreCat(row.form.base, row.form),
-    }))
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .map(item => item.row)
-}
-
 const filteredResults = computed<CatRow[]>(() => {
   const results = sortedResults.value
   const matcher = createCatQueryMatcher(query.value)
   if (!matcher) return results
 
-  if (formSelect.value === 0) {
-    return rankByRelevance(results.filter(r => matcher.matchesForm(r.form)), matcher)
+  const uniqueCats: any[] = []
+  const seen = new Set<number>()
+  for (const row of results) {
+    const cat = row.form?.base
+    if (!cat || seen.has(cat.id)) continue
+    seen.add(cat.id)
+    uniqueCats.push(cat)
   }
-  return rankByRelevance(results.filter(r => matcher.scoreCat(r.form.base, r.form) > 0), matcher)
+  const matches = searchCatMatches(uniqueCats, query.value)
+  const matchById = new Map(matches.map(match => [match.cat.id, match]))
+  const matched = results.filter(row => {
+    const cat = row.form?.base
+    const hit = cat ? matchById.get(cat.id) : undefined
+    if (!hit) return false
+    if (formSelect.value === 0) {
+      return hit.direct ? matcher.matchesForm(row.form) : true
+    }
+    return true
+  })
+
+  // Keep an explicit table-column sort when the user picked one.
+  if (sortedField.value.key) return matched
+
+  const scoreRow = (row: CatRow): number => {
+    const hit = matchById.get(row.form.base.id)
+    if (!hit) return 0
+    if (hit.related) return hit.score
+    return formSelect.value === 0
+      ? matcher.scoreForm(row.form)
+      : matcher.scoreCat(row.form.base, row.form)
+  }
+  return matched
+    .map((row, index) => ({ row, index, score: scoreRow(row) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map(item => item.row)
 })
 
 function onQueryInput(value: string) {

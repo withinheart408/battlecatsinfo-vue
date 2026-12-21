@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createCatQueryMatcher, searchCatList } from '@/lib/catSearch'
+import { createCatQueryMatcher, isSummonSpirit, searchCatList } from '@/lib/catSearch'
 
 const cats = [
   {
@@ -67,14 +67,37 @@ describe('shared cat search relevance', () => {
       [859, '晦月騎士黑路諾斯'],
       [860, '「孤月騎士路諾斯」的精靈'],
     ]
-    const all = names.map(([id, name]) => ({
-      id,
-      forms: [{ id, name, jpName: 'x' }],
-    }))
+    const all = names.map(([id, name]) => {
+      if (id === 859) {
+        return {
+          id,
+          forms: [
+            { id, name: '孤月騎士路諾斯', jpName: '孤月の騎士ルーノス' },
+            { id, name: '晦月騎士黑路諾斯', jpName: '晦月の騎士ダークルーノス' },
+          ],
+        }
+      }
+      if (id === 860) {
+        return {
+          id,
+          info: { obtn: ['可由貓咪召喚出'] },
+          forms: [{ id, name, jpName: '「孤月の騎士ルーノス」の精霊' }],
+        }
+      }
+      return {
+        id,
+        forms: [{ id, name, jpName: 'x' }],
+      }
+    })
     const top8 = searchCatList(all, '骑士', 8)
     expect(top8).toHaveLength(8)
     expect(top8.map(c => c.id)).toContain(859)
-    expect(searchCatList(all, '晦月骑士', 8).map(c => c.id)).toEqual([859])
+    expect(top8.map(c => c.id)).toContain(860)
+    expect(searchCatList(all, '晦月骑士', 8).map(c => c.id)).toEqual([859, 860])
+    expect(isSummonSpirit(all.find(c => c.id === 860))).toBe(true)
+    expect(isSummonSpirit(all.find(c => c.id === 859))).toBe(false)
+    // Numeric ID searches stay exact.
+    expect(searchCatList(all, '859').map(c => c.id)).toEqual([859])
   })
 
   it('ranks a match on the displayed form above an earlier-form-only match', () => {

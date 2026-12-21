@@ -1,0 +1,34 @@
+{{#> common.html}}
+
+{{#*inline "title"}}鋼鐵殺手計算{{/inline}}
+
+{{#*inline "scripts"}}
+	{{~> @partial-block}}
+	<script src="https://cdn.canvasjs.com/canvasjs.min.js"></script>
+	<script src="metal_killer.js" type="module"></script>
+{{/inline}}
+
+{{#*inline "content"}}
+	<div style="position:absolute;top:10vh;right: 1vw;">
+		主題
+		<select id="S">
+			<option value="light1" selected>淺色1</option>
+			<option value="light2">淺色2</option>
+			<option value="dark1">深色1</option>
+			<option value="dark2">深色2</option>
+		</select>
+	</div>
+	<form action="#" style="padding: 2em;">
+		<p>
+			<label for="kill">扣敵方體力百分比<span style="float: right;">Metal Killer percentage</span></label>
+			<input class="w3-input" type="number" id="kill" value="12" min="1" max="99">
+		</p>
+		<p>
+			<label for="hp">敵方體力<span style="float: right;">Enemy HP</span></label>
+			<input class="w3-input" type="number" id="hp" value="77777" min="1">
+		</p>
+	</form>
+	<div id="canvas"></div>
+{{/inline}}
+
+{{/common.html}}

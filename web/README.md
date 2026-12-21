@@ -1,0 +1,114 @@
+# battlecatsinfo — Vue 3 前端
+
+`battlecatsinfo` 静态站点的现代前端重写，Vue 3 + TypeScript + Vite + Vue Router + Pinia。
+构建产物是纯静态 SPA，数据与旧站共用同一套 `data/` 原始数据。
+
+## 技术栈
+
+- Vue 3.5（`<script setup>` + Composition API）、TypeScript
+- Vite 8（构建）、Vue Router 5（history 模式）、Pinia 4（偏好设置与目录数据缓存）
+- Naive UI 2（Vue 3 组件库）：经 `src/ui/index.ts` 具名按需引入（依赖 tree-shaking），`src/ui/theme.ts` 提供明暗主题令牌对齐站点配色；`App.vue` 仅挂 `NConfigProvider`，重型组件（弹窗/选择器/分页/标签页等）随路由或异步组件按需加载，首屏 gzip ≈ 99 KB
+- Vitest + happy-dom + `@vue/test-utils`（`tests/`：领域逻辑单测 + 视图冒烟）
+
+## 目录
+
+```
+web/
+├─ scripts/build-data.mjs   从旧站构建产物生成 SPA 所需的数据与代码
+├─ scripts/optimize-images.py  把旧站 PNG 批量转 WebP，并生成 160/320/640 宽度变体
+├─ public/                  图标、manifest、以及生成的 data/（git 忽略）
+├─ src/
+│  ├─ components/           顶栏、底栏、筛选芯片组、分页条、即时搜索框
+│  ├─ domain/               旧站数据层适配：common.mjs（fetch 版 shim）+ 生成的 unit/search
+│  ├─ generated/            旧站 parser.js 与 options.json（生成物，git 忽略）
+│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts）、优化图片 URL（images.ts）
+│  ├─ stores/               catalog（数据）、prefs（主题/语言/收藏/宝物等偏好）
+│  ├─ router/               路由表
+│  ├─ ui/                   Naive UI 具名导出与明暗主题 themeOverrides
+│  └─ views/                各页面
+└─ tests/                   单测与视图冒烟测试
+```
+
+## 已迁移页面（Vue 路由）
+
+| 路由 | 页面 |
+| --- | --- |
+| `/` | 首頁（功能總覽） |
+| `/cats`（别名 `/search`、`/search.html`） | 貓咪搜尋：名稱/ID 跨簡繁搜尋、稀有度/敵人屬性/攻擊類型/能力篩選、自動與手動篩選式、排序、分頁、收藏 |
+| `/enemies`（别名 `/esearch`、`/esearch.html`） | 敵人搜尋：屬性/種類/攻擊類型/能力篩選、排序、分頁 |
+| `/translator`（别名 `/translator.html`） | 翻譯工具（繁中/簡中/日文對照，含貓咪、敵人、關卡、道具、獎章等詞條） |
+| `/combos`（别名 `/combos.html`） | 貓咪聯組一覽 |
+| `/gachas`（别名 `/gachas.html`） | 轉蛋一覽（依常駐/活動/稀有/分類/合作分頁 + 關鍵字） |
+| `/gachas/:slug` | 轉蛋詳細（分類、一般、稀有、活動等不同格式） |
+| `/collabs`（别名 `/collabs.html`） | 合作活動一覽 + 合作活動史 |
+| `/collabs/:slug` | 合作活動詳細（轉蛋、角色、敵人、關卡、連結） |
+| `/stage`（别名 `/stage.html`） | 關卡資訊：分類/地圖/關卡選擇器、星數倍率、出現條件、獎勵/素材/時間獎勵、EX 關卡、敵人表、固定編成與提示彈窗、名稱搜尋、進階篩選 |
+| `/stage/official`（别名 `/stage2.html`） | 關卡資訊（官方分類視圖，共用 `StageView`） |
+| `/stage/custom`（别名 `/stage3.html`） | 關卡資訊（特製分類視圖，共用 `StageView`） |
+| `/settings`（别名 `/settings.html`） | 設定：一般、備份、快取、我的最愛、寶物 |
+
+尚未迁移的页面（關卡表、月間任務、日程、獎章、排獎勵、ImgCut、比較、圖鑑、`unit.html`、`enemy.html` 等）
+通过 `src/lib/legacy.ts` 生成旧站链接：
+
+- 生产环境默认：Vue 站与旧站同主机、旧站端口 `11080`（当前端口 `11081` 时自动指向同主机 `:11080`）
+- 可用 `VITE_LEGACY_ORIGIN` 在构建时覆盖
+- 直接访问未迁移的 `.html` 路径会由 404 视图在挂载后跳转到对应的旧站页面
+- 顶栏入口：主頁、貓咪、敵人、關卡（Vue）、轉蛋、合作、聯組、翻譯，以及保留的舊站「日程、月間任務、舊版網站（`/index.html`）」；首页功能总览保留「關卡表」「月間任務搜索工具」與「舊版網站首頁」等舊站卡片，底栏保留「舊版網站」链接
+
+## 开发与构建
+
+需要 Node.js 22+。
+
+```bash
+cd web
+npm install            # 依赖安装（国内可加 --registry=https://registry.npmmirror.com）
+npm run dev            # 首次会先跑 scripts/build-data.mjs --if-missing
+npm test               # vitest：领域单测 + 视图冒烟
+npm run typecheck      # vue-tsc -b
+npm run build          # 类型检查 + vite build → dist/
+npm run data           # 完整重建数据（会执行仓库根目录的 node build.js）
+```
+
+### 数据管线
+
+`scripts/build-data.mjs` 复用仓库根目录的旧站构建：
+
+1. 运行 `node build.js` 生成 `_out/`（旧站页面、`cat.json` 等）
+2. 把运行时 JSON 复制到 `web/public/data/`（含 `gacha/`、`collab/` 详情，以及 `map.json`、`stage.json`、`stage_scheme.json`、`rewards.json` 和由 `data/stage_scheme.json` 的 `categories` 生成的 `stage_categories.json`）
+3. 复制 `template/js/unit.mjs`、`search.mjs`、`zh_conv_table.mjs` 到 `src/domain/generated/`，并附上手写的 `common.mjs` shim 与类型声明
+4. 把 `js/parser.js` 与 `options.json`（版本号、敌人种类等）放到 `src/generated/`
+
+以上生成物全部在 `.gitignore` 中，不随仓库提交。
+
+### 图片优化（省带宽）
+
+服务器带宽较小，Vue 版不直接下载原 PNG，而是加载预压缩的 WebP：
+
+1. 用 Pillow 把服务器 `/var/www/battlecats/img` 的 PNG 转成 WebP（默认质量 80），宽度大于 160/320/640 的图额外生成 `<名称>@160.webp`、`@320.webp`、`@640.webp` 缩略图；WebP 反而更大的小图会跳过：
+
+   ```bash
+   python web/scripts/optimize-images.py --src <img-dir> --out <out-dir>
+   # 依赖：python -m pip install pillow
+   ```
+
+2. 产物上传部署到 `/var/www/battlecats-opt/img-opt/v1/`（目录版本化，旧缓存不失效），nginx 的 `/img-opt/` 以 `immutable` 长缓存提供；缺失的 WebP 由 `@img_opt_fallback` 回退到原始 `/img/*.png`（包括旧站回源 GitHub Pages 的图）。
+3. 前端 `src/lib/images.ts` 提供 `optImage(src, width?)` 与 `optSrcset(src)`：
+   - 本地 `/img/...png` 改写为 `/img-opt/v1/...webp`，外链（imgur / meee）原样保留；
+   - 首页 68px 卡片图固定请求 `@160.webp`；转蛋/合作大图使用 `srcset` 让浏览器按视口选 320/640 档；
+   - 重新生成图片集时同步递增 `IMG_OPT_PREFIX`（`v2`、`v3`…），避免旧的长缓存命中旧图。
+4. 本地 `npm run dev` 设置 `DEV_IMG_ORIGIN` 时，Vite 代理会把 `/img-opt/v1/x@160.webp` 重写回旧站的 `/img/x.png`，无需本地准备优化图。
+
+### 本地开发说明
+
+- 开发端口 `127.0.0.1:5181`（`vite.config.ts`）
+- 本站不包含图片资源。需要 `/img/...` 正常显示时可设置 `DEV_IMG_ORIGIN=http://127.0.0.1:11080`（指向一个运行中的旧站），否则图片会退化为占位图
+- 语言、主题、收藏、宝物等级等偏好保存在 `localStorage`，结构与旧站设置页兼容
+
+## 部署要求（静态托管）
+
+- 构建产物为 `web/dist/`，需要 history 模式回退：`try_files $uri $uri/ /index.html`
+- `/assets/`（带内容哈希）：长缓存 `immutable`
+- `/data/`：`no-cache`（JSON 数据会随版本更新）
+- `/img/`：由旧站/图片目录提供（本站不打包图片）
+- `/img-opt/v1/`：预压缩 WebP 图片（`/var/www/battlecats-opt/img-opt/v1/`，长缓存 `immutable`，缺档回退 `/img/`）
+- 请通过 HTTPS 提供服务；若同源部署在非 `11081` 端口，需同时设置 `VITE_LEGACY_ORIGIN` 指向旧站地址

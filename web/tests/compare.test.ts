@@ -1,0 +1,149 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
+import { defineComponent, h } from 'vue'
+import { routes } from '@/router'
+import { MAX_COMPARE, useCompareStore } from '@/stores/compare'
+
+const Root = defineComponent({ render: () => h(RouterView) })
+
+async function mountAt(path: string) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  const url = new URL(path, 'http://localhost')
+  const query: Record<string, string> = {}
+  url.searchParams.forEach((v, k) => {
+    if (!(k in query)) query[k] = v
+  })
+  await router.push({ path: url.pathname, query, hash: url.hash })
+  await router.isReady()
+  const wrapper = mount(Root, { global: { plugins: [pinia, router] } })
+  for (let i = 0; i < 8; i++) {
+    await flushPromises()
+    await new Promise(r => setTimeout(r, 0))
+  }
+  return { wrapper, router }
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
+})
+
+describe('compare store', () => {
+  it('toggles entries, enforces the max and persists to localStorage', () => {
+    const store = useCompareStore()
+    expect(MAX_COMPARE).toBe(4)
+    expect(store.toggle({ id: 0, formIndex: 0 })).toBe('added')
+    expect(store.has(0, 0)).toBe(true)
+    expect(store.toggle({ id: 0, formIndex: 0 })).toBe('removed')
+    for (let i = 1; i <= MAX_COMPARE; i++) {
+      expect(store.toggle({ id: i, formIndex: 2 })).toBe('added')
+    }
+    expect(store.full).toBe(true)
+    expect(store.toggle({ id: 99, formIndex: 0 })).toBe('full')
+    expect(store.count).toBe(MAX_COMPARE)
+    const raw = JSON.parse(localStorage.getItem('battlecatsinfo.compare.v1') ?? '[]')
+    expect(raw).toHaveLength(MAX_COMPARE)
+    store.remove(1, 2)
+    expect(store.count).toBe(MAX_COMPARE - 1)
+    store.clear()
+    expect(store.count).toBe(0)
+  })
+})
+
+describe('compare view', () => {
+  it('renders legacy ?forms= columns and syncs the URL', async () => {
+    const { wrapper, router } = await mountAt('/compare.html?forms=0-0,1-2')
+    await flushPromises()
+    expect(wrapper.find('.compare-table').exists()).toBe(true)
+    const heads = wrapper.findAll('.cat-head')
+    expect(heads).toHaveLength(2)
+    expect(wrapper.findAll('.cat-name').map(n => n.text())).toEqual(['貓咪', '橡皮貓'])
+    expect(wrapper.text()).toContain('HP')
+    expect(wrapper.text()).toContain('DPS')
+    expect(router.currentRoute.value.path).toBe('/compare')
+    expect(router.currentRoute.value.query.forms).toBe('0-0,1-2')
+  })
+
+  it('supports the legacy ?targets= parameter with highest forms', async () => {
+    const { wrapper, router } = await mountAt('/compare?targets=0,1')
+    expect(wrapper.findAll('.cat-head')).toHaveLength(2)
+    expect(router.currentRoute.value.query.forms).toBe('0-2,1-2')
+    expect(wrapper.text()).toContain('第三型態')
+  })
+
+  it('recalculates stats when the level changes and removes entries', async () => {
+    const { wrapper, router } = await mountAt('/compare?forms=0-0,1-0')
+    const hpRow = wrapper.findAll('tbody tr').find(tr => tr.find('th').text() === 'HP')!
+    const before = hpRow.findAll('td')[0].text()
+    const input = wrapper.find('.level-input')
+    await input.setValue('10')
+    await input.trigger('change')
+    await flushPromises()
+    const after = hpRow.findAll('td')[0].text()
+    expect(after).not.toBe(before)
+
+    const remove = wrapper.findAll('.cat-remove')[0]
+    await remove.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.cat-head')).toHaveLength(1)
+    expect(router.currentRoute.value.query.forms).toBe('1-0')
+  })
+
+  it('adds a cat by search from the compare page', async () => {
+    const { wrapper } = await mountAt('/compare')
+    expect(wrapper.find('.compare-empty').exists()).toBe(true)
+    const input = wrapper.find('.add-search input')
+    await input.setValue('坦克貓')
+    await flushPromises()
+    const results = wrapper.findAll('.add-result')
+    expect(results.length).toBeGreaterThan(0)
+    await results[0].trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.cat-head')).toHaveLength(1)
+    expect(wrapper.text()).toContain('橡皮貓')
+  })
+
+  it('visualises numeric gaps with relative bars, best labels and deltas', async () => {
+    const { wrapper } = await mountAt('/compare?forms=0-0,1-0')
+    const rowBy = (label: string) => wrapper.findAll('tbody tr').find(tr => tr.find('th').text() === label)!
+
+    const hpRow = rowBy('HP')
+    const hpCells = hpRow.findAll('td')
+    expect(hpCells).toHaveLength(2)
+    const hpWidths = hpCells.map(c => (c.find('.stat-bar-fill').element as HTMLElement).style.width)
+    expect(hpWidths).toContain('100%')
+    expect(hpWidths.some(w => parseFloat(w) > 0 && parseFloat(w) < 100)).toBe(true)
+    expect(hpRow.findAll('.stat-delta.best')).toHaveLength(1)
+    expect(hpRow.find('.stat-delta.best').text()).toBe('最高')
+    expect(hpCells[0].find('.stat-delta').text()).toContain('少')
+
+    const cycleRow = rowBy('攻擊週期')
+    expect(cycleRow.find('.stat-delta.best').text()).toBe('最短')
+    expect(cycleRow.findAll('.stat-delta')[1].text()).toContain('慢')
+
+    const priceRow = rowBy('價格')
+    expect(priceRow.find('.stat-delta.best').text()).toBe('最低')
+    expect(priceRow.findAll('.stat-delta')[1].text()).toBe('貴 75 元')
+
+    const preRow = rowBy('出招前搖')
+    expect(preRow.findAll('.stat-delta.same').map(n => n.text())).toEqual(['相同', '相同'])
+    expect(preRow.findAll('.stat-bar-fill.best')).toHaveLength(0)
+  })
+
+  it('cat search shows the compare tray and links to /compare', async () => {
+    const { wrapper, router } = await mountAt('/cats?form=5')
+    const btn = wrapper.find('.compare-btn')
+    await btn.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.compare-tray').exists()).toBe(true)
+    const go = wrapper.findAll('.compare-tray button').find(b => b.text().includes('開始比較'))!
+    await go.trigger('click')
+    for (let i = 0; i < 6; i++) await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/compare')
+    expect(router.currentRoute.value.query.forms).toBeTruthy()
+  })
+})

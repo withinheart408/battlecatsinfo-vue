@@ -1,0 +1,167 @@
+// Generates the data + code artifacts the Vue app needs from the legacy build.
+//
+//   node scripts/build-data.mjs            full rebuild (runs ../build.js first)
+//   node scripts/build-data.mjs --if-missing   skip when outputs already exist
+//
+// Outputs (all git-ignored):
+//   public/data/*.json, public/data/gacha/*.json, public/data/collab/*.json
+//   src/domain/generated/{unit.mjs,search.mjs,zh_conv_table.mjs}
+//   src/generated/{parser.js,parser.d.ts,options.json}
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const repoRoot = path.resolve(webDir, '..')
+const outDir = path.join(repoRoot, '_out')
+const dataDir = path.join(repoRoot, 'data')
+const templateDir = path.join(repoRoot, 'template')
+
+const publicData = path.join(webDir, 'public', 'data')
+const domainOut = path.join(webDir, 'src', 'domain', 'generated')
+const srcOut = path.join(webDir, 'src', 'generated')
+
+const ifMissing = process.argv.includes('--if-missing')
+
+const checkFiles = [
+  path.join(publicData, 'cat.json'),
+  path.join(publicData, 'gachas.json'),
+  path.join(publicData, 'collabs.json'),
+  path.join(publicData, 'map.json'),
+  path.join(publicData, 'stage.json'),
+  path.join(publicData, 'stage_scheme.json'),
+  path.join(publicData, 'rewards.json'),
+  path.join(publicData, 'stage_categories.json'),
+  path.join(domainOut, 'unit.mjs'),
+  path.join(domainOut, 'search.mjs'),
+  path.join(domainOut, 'zh_conv_table.mjs'),
+  path.join(domainOut, 'common.mjs'),
+  path.join(domainOut, 'common.d.mts'),
+  path.join(srcOut, 'parser.js'),
+  path.join(srcOut, 'options.json'),
+]
+
+if (ifMissing && checkFiles.every(f => fs.existsSync(f))) {
+  process.exit(0)
+}
+
+function log(msg) {
+  console.log(`[build-data] ${msg}`)
+}
+
+function copyJson(src, dest) {
+  const data = JSON.parse(fs.readFileSync(src, 'utf8'))
+  fs.writeFileSync(dest, JSON.stringify(data), 'utf8')
+}
+
+function parseTsv(text) {
+  const rows = text.split('\n').filter(Boolean).map(row => row.split('\t'))
+  const fields = rows.shift()
+  return rows.map(cols => Object.fromEntries(fields.map((f, i) => [f, cols[i]])))
+}
+
+// 1. Run the legacy static-site build -> _out/
+log('running legacy build (node build.js)')
+execFileSync(process.execPath, ['build.js'], { cwd: repoRoot, stdio: 'inherit' })
+
+// 2. Runtime JSON for the SPA -> public/data/
+fs.rmSync(publicData, { recursive: true, force: true })
+fs.mkdirSync(path.join(publicData, 'gacha'), { recursive: true })
+fs.mkdirSync(path.join(publicData, 'collab'), { recursive: true })
+
+const rootFiles = [
+  'cat.json',
+  'enemy.json',
+  'units_scheme.json',
+  'tcat.json',
+  'tenemy.json',
+  'tstage.json',
+  'tterm.json',
+  'tcombo.json',
+  'titem.json',
+  'tmedal.json',
+  'combos.json',
+  'combos_scheme.json',
+  'gachas.json',
+  'collabs.json',
+  'map.json',
+  'stage.json',
+  'stage_scheme.json',
+  'rewards.json',
+]
+for (const f of rootFiles) {
+  copyJson(path.join(outDir, f), path.join(publicData, f))
+}
+
+for (const sub of ['gacha', 'collab']) {
+  const dir = path.join(outDir, sub)
+  for (const name of fs.readdirSync(dir)) {
+    if (name.endsWith('.json')) {
+      copyJson(path.join(dir, name), path.join(publicData, sub, name))
+    }
+  }
+}
+
+// Stage category lists are compile-time choices in the legacy templates
+// (stage.html / stage2.html / stage3.html). Export them for the Vue stage view.
+{
+  const rawStageScheme = JSON.parse(fs.readFileSync(path.join(dataDir, 'stage_scheme.json'), 'utf8'))
+  const categories = rawStageScheme.categories
+  fs.writeFileSync(path.join(publicData, 'stage_categories.json'), JSON.stringify(categories), 'utf8')
+}
+
+// enemy species (used by the enemy search filter list)
+const species = parseTsv(fs.readFileSync(path.join(dataDir, 'enemy_species.tsv'), 'utf8')).map(row => ({
+  name: row.name,
+  ids: (row.id_list || '').split(',').filter(Boolean).map(Number),
+}))
+fs.writeFileSync(path.join(publicData, 'enemy_species.json'), JSON.stringify(species), 'utf8')
+
+// 3. Shared domain modules (kept byte-identical with the legacy site)
+fs.mkdirSync(domainOut, { recursive: true })
+for (const name of ['unit.mjs', 'search.mjs']) {
+  fs.copyFileSync(path.join(templateDir, 'js', name), path.join(domainOut, name))
+}
+fs.copyFileSync(path.join(outDir, 'zh_conv_table.mjs'), path.join(domainOut, 'zh_conv_table.mjs'))
+for (const name of ['common.mjs', 'common.d.mts', 'unit.d.mts', 'search.d.mts']) {
+  fs.copyFileSync(path.join(webDir, 'src', 'domain', name), path.join(domainOut, name))
+}
+
+// 4. Generated code for the SPA -> src/generated/
+fs.mkdirSync(srcOut, { recursive: true })
+
+// PEG.js expression parser (UMD) wrapped as an ES module.
+{
+  const umd = fs.readFileSync(path.join(outDir, 'parser.js'), 'utf8')
+  const wrapped =
+    '// Generated from _out/parser.js (UMD) — do not edit.\n' +
+    'const module = { exports: {} };\n' +
+    umd +
+    '\nexport default module.exports;\n'
+  fs.writeFileSync(path.join(srcOut, 'parser.js'), wrapped, 'utf8')
+  fs.writeFileSync(
+    path.join(srcOut, 'parser.d.ts'),
+    [
+      'declare const pegjs: {',
+      '  parse(code: string): string;',
+      '  SyntaxError: new (message: string) => Error;',
+      '};',
+      'export default pegjs;',
+      '',
+    ].join('\n'),
+    'utf8',
+  )
+}
+
+// Options + version info
+{
+  const config = JSON.parse(fs.readFileSync(path.join(dataDir, 'config.json'), 'utf8'))
+  fs.writeFileSync(
+    path.join(srcOut, 'options.json'),
+    JSON.stringify({ enemySpecies: species, versions: { taiwan: config.taiwan, japan: config.japan } }),
+    'utf8',
+  )
+}
+
+log('done')

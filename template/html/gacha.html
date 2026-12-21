@@ -1,0 +1,451 @@
+{{#> common.html nav_bar_active="gacha"}}
+
+{{#*inline "title"}}{{pool.tw_name}}{{/inline}}
+
+{{#*inline "description"}}{{pool.tw_name}}轉蛋詳細資訊{{/inline}}
+
+{{#*inline "og"}}
+	{{~> @partial-block}}
+	<meta property="og:image" content="{{pool.img}}">
+{{/inline}}
+
+{{#*inline "scripts"}}
+	{{~> @partial-block}}
+	<script src="/gacha.js" type="module"></script>
+{{/inline}}
+
+{{#*inline "styles-inline"}}
+	<style>
+	body {
+		width: 100%;
+		margin: 0 auto;
+		padding: 0;
+		padding-bottom: 4vh;
+		text-align: center;
+	}
+	table {
+		margin: 0 auto;
+		max-width: 1600px;
+	}
+	tbody > a {
+		display: block;
+	}
+	.tooltip svg {
+		margin-right: 0.6em;
+		fill: black;
+		width: 1.5em;
+		height: 1.5em;
+		cursor: pointer;
+	}
+	details {
+		margin-bottom: 1em;
+	}
+	summary {
+		cursor: pointer;
+		user-select: none;
+	}
+	.rate th {
+		border: 1px solid #b9b9b9;
+	}
+	.rate td,
+	.rate th {
+		padding: 0.3em 3em !important;
+		border: 1px solid #b9b9b9;
+	}
+	.B {
+		display: block;
+	}
+	.R td {
+		padding: 0;
+		padding-bottom: 1em;
+	}
+	.N th {
+		border: 1px solid #a9a9a9;
+	}
+	.N td {
+		padding: 0 2em !important;
+		border: 1px solid #a9a9a9;
+	}
+	.N img {
+		width: 5em;
+		height: auto;
+	}
+	.N a {
+		text-decoration: none;
+	}
+	.N td:first-child {
+		padding: 0 !important;
+	}
+	.Y th {
+		font-size: smaller;
+		border: 1px solid #999999;
+	}
+	.Y td {
+		font-size: smaller;
+		padding: 0.1em 2em !important;
+		border: 1px solid #999999;
+	}
+	.Y td:first-child {
+		background-color: #f3f3f3;
+	}
+	.Y td:nth-child(2) {
+		background-color: #d9d2e9;
+	}
+	.Y td:nth-child(3) {
+		background-color: #d9ead3;
+	}
+	.Y td:nth-child(4) {
+		background-color: #ead1dc;
+	}
+	.Y td:nth-child(5) {
+		background-color: #fce5cd;
+	}
+	.Y td:nth-child(6) {
+		background-color: #c9daf8;
+	}
+	.M {
+		box-sizing: border-box;
+		width: max(60%, 400px);
+		max-width: 100%;
+		margin: 0.7em auto;
+		padding: 0.3em 0.8em;
+		border: 1px solid #ccc;
+		text-align: left;
+	}
+	.M a {
+		text-decoration: none;
+		color: var(--color) !important;
+	}
+	.M a:hover {
+		color: var(--acolor) !important;
+		text-decoration: underline;
+	}
+	.dark td {
+		background-color: var(--bg) !important;
+	}
+	</style>
+{{/inline}}
+
+{{#*inline "content"}}
+	<h1 style="font-size:1.5em;">
+		{{#with pool as |pool|}}
+		{{#if pool.tw_name}}
+		{{pool.tw_name}}
+		{{/if}}
+		{{#if (and pool.jp_name (op pool.jp_name '!==' pool.tw_name))}}
+		<span class="ss-sub">{{pool.jp_name}}</span>
+		{{/if}}
+		{{#if (and pool.en_name (op pool.en_name '!==' pool.tw_name) (op pool.en_name '!==' pool.jp_name))}}
+		<span class="ss-sub">{{pool.en_name}}</span>
+		{{/if}}
+		{{/with}}
+	</h1>
+	{{#if pool.collab}}
+	{{#with pool.collab as |collab|}}
+	<p><a href="{{collab.[1]}}">{{collab.[0]}}合作活動</a></p>
+	{{/with}}
+	{{/if}}
+
+	<img style="display: block;margin: 0 auto;width:min(95%, 860px);height:auto;" src="{{pool.img}}" width="{{width}}" height="{{height}}">
+
+	{{#if (op pool.type "===" "category")}}
+	<table class="w3-table w3-centered w3-striped" style="width:95%;margin:0 auto">
+		<tbody>
+			{{#each data as |row|}}
+			<tr>
+				{{#each row as |cat|}}
+				<td>
+					<div style="font-weight:bold">{{#if cat.rate}}
+						{{cat.name}}
+						<div style="color:red !important;font-size:0.8em">出現機率×{{cat.rate}}</div>
+					{{else}}{{cat.name}}{{/if}}</div>
+					<a class="B" href="/unit.html?id={{cat.id}}"><img src="{{cat.img}}" width="104" height="79" loading="lazy"></a>
+					<div style="font-size:0.8em">
+						{{#each cat.descs as |desc|}}
+						{{desc}}<br>
+						{{/each}}
+					</div>
+				</td>
+				{{/each}}
+			</tr>
+			{{/each}}
+		</tbody>
+	</table>
+
+	{{/if}}
+	{{#if (op pool.type "===" "normal")}}
+	<table class="w3-table N" style="width:auto;margin-top:3em;">
+		<thead>
+			<tr class="w3-black">
+				<th colSpan=4>轉蛋詳細</th>
+			</tr>
+			<tr class="w3-light-gray">
+				<th>圖示</th>
+				<th>項目</th>
+				<th>機率</th>
+				<th>總和</th>
+			</tr>
+		</thead>
+		<tbody>
+			{{#each data.items as |item|}}
+			<tr style="background-color:{{item.bgColor}}">
+				<td><img {{#if item.imgStyle}}style="{{item.imgStyle}}" {{/if~}}
+				src="{{item.imgSrc}}" width="{{item.imgWidth}}" height="{{item.imgHeight}}"></td>
+				<td>
+					{{~#with item.info as |info|~}}
+					{{~#if info.id includeZero=true}}<a target="_blank" href="/unit.html?id={{info.id}}">{{/if~}}
+					{{~info.name~}}
+					{{~#if info.id includeZero=true}}</a>{{/if~}}
+					{{~/with~}}
+				</td>
+				<td>{{item.rate}}</td>
+				{{#if item.rateSum}}
+				{{#with item.rateSum as |info|}}
+				<td rowSpan="{{info.count}}">{{info.value}}</td>
+				{{/with}}
+				{{/if}}
+			</tr>
+			{{/each}}
+		</tbody>
+	</table>
+
+	{{/if}}
+	{{#if (op pool.type "===" "rare")}}
+	<div style="font-size:0.8em">
+		{{#each data.rarity_descs as |desc|}}
+		{{desc}}<br>
+		{{/each}}
+	</div>
+	<table class="w3-table w3-border w3-centered w3-center rate" style="width:auto;margin-bottom:1.5em;margin-top:1.5em;">
+		<thead>
+			<tr class="w3-black">
+				<th colSpan=4>轉蛋詳細</th>
+			</tr>
+			<tr class="w3-light-gray">
+				<th>稀有度</th>
+				<th>機率</th>
+				<th>分母</th>
+				<th>單隻</th>
+			</tr>
+		</thead>
+		<tbody>
+			{{#each data.summary as |entry|}}
+			<tr style="background-color:{{entry.bgColor}}">
+				<td>{{entry.name}}</td>
+				<td>{{entry.rate}}</td>
+				<td>{{entry.total}}</td>
+				<td>{{entry.rateEach}}</td>
+			</tr>
+			{{/each}}
+		</tbody>
+	</table>
+	{{#if data.item_free}}
+	{{#with data.item_free as |item|}}
+	<details open>
+		<summary class="w3-tag w3-padding w3-round-large">11連自動出現在倉庫</summary>
+		<p class="w3-center">
+			<a class="B" href="/unit.html?id={{item.id}}">
+				<img src="{{item.img}}" width="104" height="79" loading="lazy">
+			</a>
+			{{#each item.descs as |desc|}}
+			{{desc}}<br>
+			{{/each}}
+		</p>
+	</details>
+	{{/with}}
+	{{/if}}
+	{{#each data.item_groups as |group|}}
+	<details open>
+		<summary class="w3-tag w3-padding w3-round-large" style="background-color:{{group.bgColor}} !important">{{group.name}}</summary>
+		<table class="w3-table w3-centered R" style="width:95%;margin:0 auto">
+			<tbody>
+				{{#each group.rows as |row|}}
+				<tr>
+					{{#each row as |cat|}}
+					<td>
+						<div style="font-weight:bold">{{#if cat.rate}}
+							{{cat.name}}
+							<div style="color:red !important;font-size:0.8em">出現機率×{{cat.rate}}</div>
+						{{else}}{{cat.name}}{{/if}}</div>
+						<a class="B" href="/unit.html?id={{cat.id}}"><img src="{{cat.img}}" width="104" height="79" loading="lazy"></a>
+						<div style="font-size:0.8em">
+							{{#each cat.descs as |desc|}}
+							{{desc}}<br>
+							{{/each}}
+						</div>
+					</td>
+					{{/each}}
+				</tr>
+				{{/each}}
+			</tbody>
+		</table>
+	</details>
+	{{/each}}
+	{{#each data.item_minor as |entry|}}
+	<details>
+		<summary class="w3-tag w3-padding w3-round-large">{{entry.name}}</summary>
+		<div class="M">
+			{{~#each entry.cats as |cat|~}}
+			<a href="/unit.html?id={{cat.id}}">{{cat.name}}</a>
+			{{~#unless @last}}、{{/unless~}}
+			{{~/each~}}
+		</div>
+	</details>
+	{{/each}}
+
+	{{/if}}
+	{{#if (op pool.type "===" "event")}}
+	<p>使用道具：{{data.ticket.name}}</p><img src="/img/r/{{data.ticket.id}}.png" width="128" height="128" style="width: 5em;height: auto;"><br>
+	<table class="w3-table N" style="position: relative;width:auto;margin-top:3em;">
+		<thead>
+			<tr class="w3-black">
+				<th colSpan="{{#if data.guaranteed}}5{{else}}4{{/if}}">轉蛋詳細</th>
+			</tr>
+			<tr class="w3-light-gray">
+				<th>圖示</th>
+				<th>項目</th>
+				<th>機率</th>
+				<th>總和</th>
+				{{#if data.guaranteed}}
+				<th>實際機率</th>
+				{{/if}}
+			</tr>
+		</thead>
+		<tbody>
+			{{#with data as |data|}}
+			{{#each data.items as |item|}}
+			<tr style="background-color:{{item.bgColor}}">
+				<td><img {{#if item.imgStyle}}style="{{item.imgStyle}}" {{/if~}}
+				src="{{item.imgSrc}}" width="{{item.imgWidth}}" height="{{item.imgHeight}}"></td>
+				<td>
+					{{~#with item.info as |info|~}}
+					{{~#if info.id includeZero=true}}<a target="_blank" href="/unit.html?id={{info.id}}">{{/if~}}
+					{{~info.name~}}
+					{{~#if info.id includeZero=true}}</a>{{/if~}}
+					{{~info.must~}}
+					{{~/with~}}
+				</td>
+				<td>{{item.rate}}</td>
+				{{#if item.rateSum}}
+				{{#with item.rateSum as |info|}}
+				<td rowSpan="{{info.count}}">{{info.value}}</td>
+				{{/with}}
+				{{/if}}
+				{{#if data.guaranteed}}
+				<td>{{item.rateActual}}</td>
+				{{/if}}
+			</tr>
+			{{/each}}
+			{{/with}}
+		</tbody>
+	</table>
+	<small>有*標示為每 {{data.guaranteed_drop}} 抽必定可獲得的限定角色</small>
+	{{#if pool.stage}}
+	<p style="margin-top:2em;"><a href="/stage.html?s={{pool.stage}}">{{data.farm.map_name}}</a></p>
+	<table class="w3-table Y" style="width:auto">
+		<tr class="w3-black">
+			<th>關卡</th>
+			<th>日文</th>
+			<th>統率力</th>
+			<th>期望值</th>
+			<th>每1200統率力</th>
+		</tr>
+		{{#each data.farm.stages as |item|}}
+		<tr>
+			<td>{{item.name_tw}}</td>
+			<td>{{item.name_jp}}</td>
+			<td>{{item.energy}}</td>
+			<td>{{item.average}}</td>
+			<td>{{item.per1200}}</td>
+		</tr>
+		{{/each}}
+	</table>
+	{{/if}}
+	{{#if data.max}}
+	<p style="margin-top:2em;">角色加值上限</p>
+	<table class="w3-table Y" style="width:auto">
+		<tbody>
+		<tr>
+			<td></td>
+			{{#each data.max as |item|}}
+			<td>{{item.name}}</td>
+			{{/each}}
+		</tr>
+		<tr>
+			<td>繁中版</td>
+			{{#each data.max as |item|}}
+			<td>{{#if (op item.plus_tw '!==' '')}}Lv. {{item.base}}+{{item.plus_tw}}{{else}}N/A{{/if}}</td>
+			{{/each}}
+		</tr>
+		<tr>
+			<td>日文版</td>
+			{{#each data.max as |item|}}
+			<td>Lv. {{item.base}}+{{item.plus_jp}}</td>
+			{{/each}}
+		</tr>
+		</tbody>
+	</table>
+	{{/if}}
+
+	{{#if data.featured_items}}
+	<p style="margin-top:2em;">主打道具（每 {{data.featured_guaranteed_count}} 抽必定獲得）</p>
+	<table class="w3-table Y" style="width:auto">
+		<tbody>
+		<tr>
+			<td>名稱</td>
+			{{#each data.featured_items as |item|}}
+			<td>{{item.name}}</td>
+			{{/each}}
+		</tr>
+		<tr>
+			<td>圖示</td>
+			{{#each data.featured_items as |item|}}
+			<td><img loading="lazy" width="128" height="128" src="/img/r/{{item.id}}.png"></td>
+			{{/each}}
+		</tr>
+		<tr>
+			<td>機率</td>
+			{{#each data.featured_items as |item|}}
+			<td>{{item.rate}}%</td>
+			{{/each}}
+		</tr>
+		<tr>
+			<td>上限</td>
+			{{#each data.featured_items as |item|}}
+			<td>{{item.max}}</td>
+			{{/each}}
+		</tr>
+		</tbody>
+	</table>
+	{{/if}}
+
+	{{/if}}
+	{{#if pool.history}}
+	<p style="margin-block-end:0;">
+		轉蛋歷史：<br>
+		{{#each pool.history as |hx|}}
+		{{hx}}<br>
+		{{/each}}
+	</p>
+
+	{{/if}}
+	{{#if (op pool.tw_url "||" pool.jp_url)}}
+	<p style="font-size:.8em">
+		{{#if pool.tw_url}}
+		<a href="{{pool.tw_url}}">繁中版官方介紹</a><br>
+		{{/if}}
+		{{#if pool.jp_url}}
+		<a href="{{pool.jp_url}}">日文版官方介紹</a><br>
+		{{/if}}
+		（連結可能失效）
+	</p>
+
+	{{/if}}
+	<div style="display: none;" class="tooltip">
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+			<path d="M288 32c0-17.7-14.3-32-32-32s-32 14.3-32 32V274.7l-73.4-73.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l128 128c12.5 12.5 32.8 12.5 45.3 0l128-128c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L288 274.7V32zM64 352c-35.3 0-64 28.7-64 64v32c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V416c0-35.3-28.7-64-64-64H346.5l-45.3 45.3c-25 25-65.5 25-90.5 0L165.5 352H64zm368 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z" />
+		</svg>
+	</div>
+{{/inline}}
+
+{{/common.html}}

@@ -1,0 +1,184 @@
+﻿// Integration tests: mount the real router + views against public/data.
+import { describe, expect, it, beforeEach } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
+import { defineComponent, h } from 'vue'
+import { routes } from '@/router'
+
+const Root = defineComponent({ render: () => h(RouterView) })
+
+async function mountAt(path: string) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  // Parse like a browser URL so encoded `&` inside a filter expression stays
+  // part of the value (e.g. traits=trait%26RED).
+  const url = new URL(path, 'http://localhost')
+  const query: Record<string, string> = {}
+  url.searchParams.forEach((v, k) => {
+    if (!(k in query)) query[k] = v
+  })
+  await router.push({ path: url.pathname, query, hash: url.hash })
+  await router.isReady()
+  const wrapper = mount(Root, { global: { plugins: [pinia, router] } })
+  for (let i = 0; i < 6; i++) {
+    await flushPromises()
+    await new Promise(r => setTimeout(r, 0))
+  }
+  return { wrapper, router }
+}
+
+beforeEach(() => {
+  localStorage.clear()
+})
+
+describe('views smoke', () => {
+  it('cats: honours URL filters and toggles chips back into the URL', async () => {
+    const { wrapper, router } = await mountAt('/cats?cattypes=rarity%3D%3D4&traits=trait%26RED&sort=hp')
+    expect(wrapper.text()).toContain('共有 115 個結果（共 892 隻貓咪）')
+
+    const rarityGroup = wrapper.findAll('.chip-group')[0]
+    const superRare = rarityGroup.findAll('button.chip').find(b => b.text().includes('超激稀有'))!
+    expect(superRare.classes()).toContain('active')
+    await superRare.trigger('click')
+    await flushPromises()
+    for (let i = 0; i < 4; i++) await flushPromises()
+    expect(rarityGroup.findAll('button.chip').find(b => b.text().includes('超激稀有'))!.classes()).not.toContain('active')
+    expect(wrapper.text()).toContain('共 892 隻貓咪')
+    expect(wrapper.text()).not.toContain('共有 115 個結果')
+    expect(router.currentRoute.value.query.cattypes).toBeUndefined()
+    expect(router.currentRoute.value.query.traits).toBe('trait&RED')
+    expect(router.currentRoute.value.query.sort).toBe('hp')
+  })
+
+  it('cats: name search narrows results on the client', async () => {
+    const { wrapper } = await mountAt('/cats?q=' + encodeURIComponent('貓咪') + '&form=5')
+    expect(wrapper.text()).toContain('共有 87 個結果（共 892 隻貓咪）')
+  })
+
+  it('enemies: renders the full catalogue and respects trait filter', async () => {
+    const { wrapper } = await mountAt('/enemies?traits=trait%26RED&sort=hp')
+    expect(wrapper.text()).toContain('共有 59 個結果（共 804 個敵人）')
+  })
+
+  it('home: card art uses small optimized WebP thumbnails', async () => {
+    const { wrapper } = await mountAt('/')
+    const srcs = wrapper.findAll('.card-art img').map(i => i.attributes('src'))
+    expect(srcs).toEqual([
+      '/img-opt/v1/i/o/cats@160.webp',
+      '/img-opt/v1/i/o/enemy@160.webp',
+      '/img-opt/v1/i/o/gacha@160.webp',
+      '/img-opt/v1/i/o/stageUL@160.webp',
+    ])
+  })
+
+  it('images: local image tags all point at /img-opt/v1', async () => {
+    for (const path of ['/cats?form=5', '/enemies', '/gachas/Ancient_Eggs', '/collabs/Gudetama', '/stage?s=0-0-0', '/compare?forms=0-0,1-2']) {
+      const { wrapper } = await mountAt(path)
+      const srcs = wrapper.findAll('img').map(i => i.attributes('src') ?? '')
+      expect(srcs.filter(s => s.startsWith('/img/')), path).toEqual([])
+      expect(srcs.some(s => s.startsWith('/img-opt/v1/')), path).toBe(true)
+    }
+  })
+
+  it('gacha detail: normal / rare / event / category pools all render', async () => {
+    for (const [slug, needle] of [
+      ['Cat_Capsules', '轉蛋'],
+      ['Air_Busters', '稀有度'],
+      ['13th_Anniversary', '使用道具'],
+      ['Rare_Cats', '貓咪'],
+    ] as const) {
+      const { wrapper } = await mountAt('/gachas/' + slug)
+      expect(wrapper.text(), slug).toContain(needle)
+    }
+  })
+
+  it('gacha detail: banner uses optimized WebP with responsive srcset', async () => {
+    const { wrapper } = await mountAt('/gachas/Ancient_Eggs')
+    const banner = wrapper.find('.banner img')
+    expect(banner.attributes('src')).toBe('/img-opt/v1/b/ancient_eggs.webp')
+    expect(banner.attributes('srcset')).toContain('/img-opt/v1/b/ancient_eggs@640.webp 640w')
+  })
+
+  it('collab detail: renders sections for a known collab', async () => {
+    const { wrapper } = await mountAt('/collabs/Gudetama')
+    expect(wrapper.text()).toContain('關卡')
+  })
+
+  it('translator: shows terms for a query', async () => {
+    const { wrapper } = await mountAt('/translator?q=' + encodeURIComponent('貓') + '&target=tcat')
+    expect(wrapper.text()).toMatch(/共 \d+ 筆結果/)
+  })
+
+  it('stage: renders stage info and normalises the legacy alias URL', async () => {
+    const { wrapper, router } = await mountAt('/stage.html?star=2')
+    expect(wrapper.text()).toContain('消費統率力')
+    expect(wrapper.text()).toContain('過關獎勵')
+    expect(wrapper.find('.star-chip.active').text()).toBe('2★: 150%')
+    for (let i = 0; i < 4; i++) await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/stage')
+    expect(router.currentRoute.value.query.s).toBe('0-0-0')
+    expect(router.currentRoute.value.query.star).toBe('2')
+  })
+
+  it('stage: next button advances and syncs the URL', async () => {
+    const { wrapper, router } = await mountAt('/stage?s=0-0-0')
+    const before = wrapper.find('.stage-title').text()
+    const next = wrapper.findAll('button').find(b => b.text().includes('下一關'))!
+    await next.trigger('click')
+    for (let i = 0; i < 4; i++) await flushPromises()
+    expect(router.currentRoute.value.query.s).not.toBe('0-0-0')
+    expect(wrapper.find('.stage-title').text()).not.toBe(before)
+  })
+
+  it('stage: q parameter runs stage search and picking a result opens the stage', async () => {
+    const { wrapper, router } = await mountAt('/stage?q=' + encodeURIComponent('天搖'))
+    expect(wrapper.text()).toContain('搜尋結果：天搖')
+    expect(wrapper.text()).toContain('天搖地動')
+    expect(wrapper.find('.stage-search-results').exists()).toBe(true)
+    await wrapper.find('.search-res-item').trigger('click')
+    for (let i = 0; i < 4; i++) await flushPromises()
+    expect(wrapper.find('.stage-hero').exists()).toBe(true)
+    expect(router.currentRoute.value.query.s).toBe('0-0-0')
+  })
+
+  it('stage: filter panel runs an enemy-tower filter', async () => {
+    const { wrapper } = await mountAt('/stage')
+    await wrapper.find('button[aria-label="進階篩選"]').trigger('click')
+    expect(wrapper.find('.stage-filter-panel').exists()).toBe(true)
+    const btn = wrapper.findAll('.filter-icon-btn').find(b => b.attributes('title') === '速攻不可')!
+    await btn.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.stage-filter-result').exists()).toBe(true)
+    expect(wrapper.text()).toContain('關卡篩選結果')
+  })
+
+  it('stage: fixed lineup modal loads units, treasures and tech', async () => {
+    const { wrapper } = await mountAt('/stage?s=18-0-1')
+    const btn = wrapper.findAll('button').find(b => b.text().includes('查看固定編成'))!
+    await btn.trigger('click')
+    for (let i = 0; i < 12; i++) {
+      await flushPromises()
+      await new Promise(r => setTimeout(r, 10))
+    }
+    const bodyText = document.body.textContent ?? ''
+    expect(bodyText).toContain('隊伍')
+    expect(bodyText).toContain('寶物')
+    expect(bodyText).toContain('科技')
+  })
+
+  it('stage: official and custom aliases render their own views', async () => {
+    const official = await mountAt('/stage2.html')
+    expect(official.wrapper.text()).toContain('依官方章節分類檢視')
+    const custom = await mountAt('/stage3.html')
+    expect(custom.wrapper.text()).toContain('依自訂分類檢視')
+  })
+
+  it('unknown .html path falls back to legacy link on the 404 view', async () => {
+    const { wrapper } = await mountAt('/medal.html')
+    expect(wrapper.text()).toContain('此頁面尚未遷移')
+    const link = wrapper.find('a[href*="medal.html"]')
+    expect(link.exists()).toBe(true)
+  })
+})

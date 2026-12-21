@@ -3,10 +3,20 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { RouterLink } from 'vue-router'
 import { NInput, NModal } from '@/ui'
 import type { InputInst } from '@/ui'
-import { TextSearcher, stagePageHref } from '@/domain/generated/search.mjs'
-import { fetchJson } from '@/domain/generated/common.mjs'
+import {
+  fetchValidated,
+  schemas,
+  type CatRecord,
+  type EnemyRecord,
+} from '@/lib/data-schemas'
+import type { MapData, StageData } from '@/lib/stage'
+import type {
+  CollabNavItem,
+  GachaIndexItem,
+  TranslationRow,
+} from '@/types'
 import { useCatalogStore } from '@/stores/catalog'
-import { legacyUrl } from '@/lib/legacy'
+import { buildSearchSections, type SearchBundle, type SearchSection } from '@/lib/liveSearch'
 
 const emit = defineEmits<{ (e: 'close'): void }>()
 
@@ -17,34 +27,6 @@ const inputRef = ref<InputInst | null>(null)
 const query = ref('')
 const dataError = ref('')
 const bodyRef = ref<HTMLElement | null>(null)
-
-interface SearchBundle {
-  cats: any[]
-  enemies: any[]
-  maps: any[]
-  stages: any[]
-  catTranslations: Map<number, any>
-  enemyTranslations: any[]
-  stageTranslations: any[]
-  gachas: any[]
-  collabs: any[]
-  moreLoading: boolean
-  hadError: boolean
-}
-
-interface SearchResultItem {
-  main: string
-  sub?: string
-  href?: string
-  to?: string | { name: string; params: { slug: string } }
-}
-
-interface SearchSection {
-  title: string
-  more: { label: string; href?: string; to?: string }
-  total: number
-  items: SearchResultItem[]
-}
 
 function emptyBundle(): SearchBundle {
   return {
@@ -67,7 +49,7 @@ let started = false
 let disposed = false
 
 function warmPinyin(texts: unknown[]) {
-  const warm = (window as any).__bcPinyinWarm
+  const warm = window.__bcPinyinWarm
   if (typeof warm !== 'function') return
   try {
     warm(texts.filter((t): t is string => typeof t === 'string' && !!t))
@@ -109,9 +91,11 @@ function startLoading() {
     }
   }
 
-  Promise.all([fetchJson('/data/cat.json'), catalog.ensureTranslations('tcat')])
-    .then(([cats, tcat]: [any, any]) => {
-      const list = Array.isArray(cats) ? cats : []
+  Promise.all([
+    fetchValidated<CatRecord[]>('/data/cat.json', schemas.cats),
+    catalog.ensureTranslations('tcat'),
+  ])
+    .then(([list, tcat]) => {
       const names: string[] = []
       for (const cat of list) {
         for (const form of cat.forms ?? []) {
@@ -122,8 +106,8 @@ function startLoading() {
       done(
         {
           cats: list,
-          catTranslations: new Map<number, any>(
-            (Array.isArray(tcat) ? tcat : []).map((item: any): [number, any] => [item.i, item]),
+          catTranslations: new Map<number, TranslationRow>(
+            tcat.flatMap(item => (typeof item.i === 'number' ? [[item.i, item] as const] : [])),
           ),
         },
         true,
@@ -134,17 +118,13 @@ function startLoading() {
       done({}, false)
     })
 
-  Promise.all([fetchJson('/data/enemy.json'), catalog.ensureTranslations('tenemy')])
-    .then(([enemies, tenemy]: [any, any]) => {
-      const list = Array.isArray(enemies) ? enemies : []
-      warmPinyin(list.map((enemy: any) => enemy?.name))
-      done(
-        {
-          enemies: list,
-          enemyTranslations: Array.isArray(tenemy) ? tenemy : [],
-        },
-        true,
-      )
+  Promise.all([
+    fetchValidated<EnemyRecord[]>('/data/enemy.json', schemas.enemies),
+    catalog.ensureTranslations('tenemy'),
+  ])
+    .then(([list, tenemy]) => {
+      warmPinyin(list.map(enemy => enemy?.name))
+      done({ enemies: list, enemyTranslations: tenemy }, true)
     })
     .catch(err => {
       console.error(err)
@@ -152,21 +132,11 @@ function startLoading() {
     })
 
   Promise.all([catalog.ensureTranslations('tstage'), catalog.ensureMapsAndStages()])
-    .then(([tstage, mapsData]: [any, any]) => {
-      const maps = mapsData?.maps ?? []
-      const stages = mapsData?.stages ?? []
-      warmPinyin([
-        ...stages.map((stage: any) => stage?.name),
-        ...maps.map((map: any) => map?.name),
-      ])
-      done(
-        {
-          maps,
-          stages,
-          stageTranslations: Array.isArray(tstage) ? tstage : [],
-        },
-        true,
-      )
+    .then(([tstage, mapsData]) => {
+      const maps = mapsData.maps
+      const stages = mapsData.stages
+      warmPinyin([...stages.map(stage => stage?.name), ...maps.map(map => map?.name)])
+      done({ maps, stages, stageTranslations: tstage }, true)
     })
     .catch(err => {
       console.error(err)
@@ -175,7 +145,7 @@ function startLoading() {
 
   catalog
     .ensureGachas()
-    .then(gachas => done({ gachas: Array.isArray(gachas) ? gachas : [] }, true))
+    .then(gachas => done({ gachas }, true))
     .catch(err => {
       console.error(err)
       done({}, false)
@@ -183,7 +153,7 @@ function startLoading() {
 
   catalog
     .ensureCollabs()
-    .then(collabs => done({ collabs: (collabs as any)?.nav ?? [] }, true))
+    .then(collabs => done({ collabs: collabs.nav }, true))
     .catch(err => {
       console.error(err)
       done({}, false)
@@ -194,110 +164,7 @@ const sections = computed<SearchSection[]>(() => {
   const q = query.value.trim()
   const data = bundle.value
   if (!q || !data) return []
-
-  const searcher = new TextSearcher(q, { fields: ['name', 'jpName', 'nameJp', 'en', 'kr'] })
-  const translationSearcher = new TextSearcher(q, { fields: ['tw', 'jp', 'en', 'kr'] })
-
-  const catsFound = (data.cats ?? []).filter((cat: any) => {
-    const tr = data.catTranslations.get(cat.i)
-    return (
-      (tr && translationSearcher.search(tr)) ||
-      (cat.forms ?? []).some((form: any) => searcher.search(form))
-    )
-  })
-  const matchedEnemyNames = new Set(
-    (data.enemyTranslations ?? [])
-      .filter((item: any) => translationSearcher.search(item))
-      .flatMap((item: any) => [item.tw, item.jp])
-      .filter(Boolean),
-  )
-  const enemiesFound = (data.enemies ?? []).filter(
-    (enemy: any) =>
-      searcher.search(enemy) ||
-      matchedEnemyNames.has(enemy.name) ||
-      matchedEnemyNames.has(enemy.jpName),
-  )
-  const matchedStageNames = new Set(
-    (data.stageTranslations ?? [])
-      .filter((item: any) => translationSearcher.search(item))
-      .flatMap((item: any) => [item.tw, item.jp])
-      .filter(Boolean),
-  )
-  const mapsFound = (data.maps ?? []).filter(
-    (m: any) =>
-      searcher.search(m) || matchedStageNames.has(m.name) || matchedStageNames.has(m.nameJp),
-  )
-  const stagesFound = (data.stages ?? []).filter(
-    (s: any) =>
-      searcher.search(s) || matchedStageNames.has(s.name) || matchedStageNames.has(s.nameJp),
-  )
-  const gachaSearcher = new TextSearcher(q, { fields: ['tw_name', 'jp_name', 'en_name'] })
-  const gachasFound = (data.gachas ?? []).filter((item: any) => gachaSearcher.search(item))
-  const collabsFound = (data.collabs ?? []).filter((item: any) => gachaSearcher.search(item))
-
-  const encoded = encodeURIComponent(q)
-  const out: SearchSection[] = []
-
-  out.push({
-    title: '貓咪',
-    total: catsFound.length,
-    more: { label: '查看全部 →', to: `/cats?q=${encoded}` },
-    items: catsFound.map((item: any) => ({
-      href: legacyUrl(`/unit.html?id=${item.i}`),
-      main: item.forms?.[0]?.name || item.forms?.[0]?.jpName || `#${item.i}`,
-      sub: item.forms?.[0]?.jpName || '',
-    })),
-  })
-  out.push({
-    title: '敵人',
-    total: enemiesFound.length,
-    more: { label: '查看全部 →', to: `/enemies?q=${encoded}` },
-    items: enemiesFound.map((item: any) => ({
-      href: legacyUrl(`/enemy.html?id=${item.i}`),
-      main: item.name || item.jpName || `#${item.i}`,
-      sub: item.jpName || '',
-    })),
-  })
-
-  const stageResults = [
-    ...stagesFound.map((item: any) => ({ item, isMap: false })),
-    ...mapsFound.map((item: any) => ({ item, isMap: true })),
-  ]
-  out.push({
-    title: '關卡',
-    total: stageResults.length,
-    more: { label: '查看全部 →', to: `/stage?q=${encoded}` },
-    items: stageResults.map(({ item, isMap }: any) => {
-      const url = stagePageHref(item, isMap)
-      return {
-        to: `/stage${url.search}`,
-        main: item.name || item.nameJp || `#${item.id}`,
-        sub: item.nameJp || '',
-      }
-    }),
-  })
-  out.push({
-    title: '轉蛋',
-    total: gachasFound.length,
-    more: { label: '查看全部 →', to: '/gachas' },
-    items: gachasFound.map((item: any) => ({
-      to: { name: 'gacha-detail', params: { slug: item.slug } },
-      main: item.tw_name || item.jp_name || item.en_name,
-      sub: item.en_name || item.jp_name || '',
-    })),
-  })
-  out.push({
-    title: '合作',
-    total: collabsFound.length,
-    more: { label: '查看全部 →', to: '/collabs' },
-    items: collabsFound.map((item: any) => ({
-      to: { name: 'collab-detail', params: { slug: item.slug } },
-      main: item.tw_name || item.jp_name || item.en_name,
-      sub: item.en_name || item.jp_name || '',
-    })),
-  })
-
-  return out.filter(section => section.items.length > 0)
+  return buildSearchSections(q, data)
 })
 
 const total = computed(() => sections.value.reduce((sum, s) => sum + s.total, 0))

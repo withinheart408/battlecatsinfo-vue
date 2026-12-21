@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
-import { fetchJson } from '@/domain/generated/common.mjs'
 import { useCatalogStore } from '@/stores/catalog'
+import { fetchValidated, schemas, type EnemyRecord } from '@/lib/data-schemas'
 import type {
   MapData,
   Reward,
@@ -30,15 +30,18 @@ async function loadStageBundle(): Promise<StageBundle> {
   const catalog = useCatalogStore()
   const [mv, categories, schemes, rewardList, enemyList, unitsScheme] = await Promise.all([
     catalog.ensureMapsAndStages(),
-    fetchJson('/data/stage_categories.json') as Promise<StageCategories>,
-    fetchJson('/data/stage_scheme.json') as Promise<StageScheme>,
-    fetchJson('/data/rewards.json') as Promise<Reward[]>,
-    fetchJson('/data/enemy.json') as Promise<any[]>,
-    fetchJson('/data/units_scheme.json') as Promise<any>,
+    fetchValidated<StageCategories>(
+      '/data/stage_categories.json',
+      schemas.stageCategories,
+    ),
+    fetchValidated<StageScheme>('/data/stage_scheme.json', schemas.stageScheme),
+    fetchValidated<Reward[]>('/data/rewards.json', schemas.rewards),
+    fetchValidated<EnemyRecord[]>('/data/enemy.json', schemas.enemies),
+    fetchValidated<{ rarities?: string[] }>('/data/units_scheme.json', schemas.unitsScheme),
   ])
 
-  const maps = mv.maps as MapData[]
-  const stages = mv.stages as StageData[]
+  const maps: MapData[] = mv.maps
+  const stages: StageData[] = mv.stages
   const mapById = new Map<number, MapData>(maps.map(m => [m.id, m]))
   const stageById = new Map<number, StageData>(stages.map(s => [s.id, s]))
   const mapsByGroup = new Map<number, MapData[]>()

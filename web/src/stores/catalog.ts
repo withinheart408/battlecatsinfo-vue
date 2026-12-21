@@ -1,8 +1,15 @@
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
-import { loadAllCats, loadAllEnemies } from '@/domain/generated/unit.mjs'
+import {
+  loadAllCats,
+  loadAllEnemies,
+  type Cat,
+  type Enemy,
+} from '@/domain/generated/unit.mjs'
 import { fetchJson } from '@/domain/generated/common.mjs'
 import options from '@/generated/options.json'
+import type { MapData, StageData } from '@/lib/stage'
+import { assertValid, fetchValidated, schemas } from '@/lib/data-schemas'
 import { siteVersions } from '@/lib/site-info'
 import type {
   CollabDetail,
@@ -20,18 +27,19 @@ export interface EnemySpecies {
   ids: number[]
 }
 
-export const enemySpecies: EnemySpecies[] = (options as any).enemySpecies ?? []
+const optionsData = options as { enemySpecies?: EnemySpecies[] }
+export const enemySpecies: EnemySpecies[] = optionsData.enemySpecies ?? []
 export { siteVersions }
 
-const detailCache = new Map<string, Promise<any>>()
+const detailCache = new Map<string, Promise<unknown>>()
 
 // loadAllCats()/loadAllEnemies() mutate the raw data in place (talents string →
 // Int16Array), so the parsed lists must be created once per page session and
 // shared across store instances.
-let catsModulePromise: Promise<any[]> | null = null
-let enemiesModulePromise: Promise<any[]> | null = null
+let catsModulePromise: Promise<Cat[]> | null = null
+let enemiesModulePromise: Promise<Enemy[]> | null = null
 
-function loadCatsOnce(): Promise<any[]> {
+function loadCatsOnce(): Promise<Cat[]> {
   if (!catsModulePromise) {
     catsModulePromise = loadAllCats().then(list => {
       // Same talent pre-application as template/js/search.js
@@ -42,7 +50,7 @@ function loadCatsOnce(): Promise<any[]> {
           tf.applyAllTalents()
         }
       }
-      return list
+      return assertValid<Cat[]>(schemas.cats, list, 'cat.json')
     })
     catsModulePromise.catch(() => {
       catsModulePromise = null
@@ -51,9 +59,11 @@ function loadCatsOnce(): Promise<any[]> {
   return catsModulePromise
 }
 
-function loadEnemiesOnce(): Promise<any[]> {
+function loadEnemiesOnce(): Promise<Enemy[]> {
   if (!enemiesModulePromise) {
-    enemiesModulePromise = loadAllEnemies()
+    enemiesModulePromise = loadAllEnemies().then(list =>
+      assertValid<Enemy[]>(schemas.enemyInstances, list, 'enemy.json'),
+    )
     enemiesModulePromise.catch(() => {
       enemiesModulePromise = null
     })
@@ -72,7 +82,10 @@ function loadJsonCached<T>(key: string, url: string): Promise<T> {
 }
 
 /** Mirrors js/combos.js formatting of combos.json + combos_scheme.json. */
-export function formatCombos(combos: ComboRow[], scheme: ComboScheme): Record<string, FormattedCombo[]> {
+export function formatCombos(
+  combos: ComboRow[],
+  scheme: ComboScheme,
+): Record<string, FormattedCombo[]> {
   const formatted: Record<string, FormattedCombo[]> = {}
   for (const name of scheme.names) formatted[name] = []
   for (const [name, type, level, units, req, cat] of combos) {
@@ -88,21 +101,21 @@ export function formatCombos(combos: ComboRow[], scheme: ComboScheme): Record<st
 }
 
 export const useCatalogStore = defineStore('catalog', () => {
-  const cats = shallowRef<any[] | null>(null)
-  const enemies = shallowRef<any[] | null>(null)
+  const cats = shallowRef<Cat[] | null>(null)
+  const enemies = shallowRef<Enemy[] | null>(null)
   const gachas = shallowRef<GachaIndexItem[] | null>(null)
   const collabs = shallowRef<CollabIndex | null>(null)
   const combos = shallowRef<Record<string, FormattedCombo[]> | null>(null)
-  const maps = shallowRef<any[] | null>(null)
-  const stages = shallowRef<any[] | null>(null)
-  const activeMaps = shallowRef<Map<number, any> | null>(null)
-  const activeStages = shallowRef<Map<number, any> | null>(null)
-  const translations = new Map<string, any[]>()
+  const maps = shallowRef<MapData[] | null>(null)
+  const stages = shallowRef<StageData[] | null>(null)
+  const activeMaps = shallowRef<Map<number, MapData> | null>(null)
+  const activeStages = shallowRef<Map<number, StageData> | null>(null)
+  const translations = new Map<string, TranslationRow[]>()
 
-  let catsPromise: Promise<any[]> | null = null
-  let enemiesPromise: Promise<any[]> | null = null
+  let catsPromise: Promise<Cat[]> | null = null
+  let enemiesPromise: Promise<Enemy[]> | null = null
 
-  async function ensureCats(): Promise<any[]> {
+  async function ensureCats(): Promise<Cat[]> {
     if (cats.value) return cats.value
     if (!catsPromise) {
       catsPromise = loadCatsOnce().then(list => {
@@ -116,7 +129,7 @@ export const useCatalogStore = defineStore('catalog', () => {
     return catsPromise
   }
 
-  async function ensureEnemies(): Promise<any[]> {
+  async function ensureEnemies(): Promise<Enemy[]> {
     if (enemies.value) return enemies.value
     if (!enemiesPromise) {
       enemiesPromise = loadEnemiesOnce().then(list => {
@@ -132,52 +145,66 @@ export const useCatalogStore = defineStore('catalog', () => {
 
   async function ensureTranslations(name: string): Promise<TranslationRow[]> {
     if (!translations.has(name)) {
-      translations.set(name, await loadJsonCached<any[]>(`translation:${name}`, `/data/${name}.json`))
+      const rows = await fetchValidated<TranslationRow[]>(
+        `/data/${name}.json`,
+        schemas.translations,
+        `translation:${name}`,
+      )
+      translations.set(name, rows)
     }
     return translations.get(name)!
   }
 
   async function ensureGachas(): Promise<GachaIndexItem[]> {
     if (!gachas.value) {
-      const data = await loadJsonCached<{ gachas: GachaIndexItem[] }>('gachas', '/data/gachas.json')
+      const data = await fetchValidated<{ gachas: GachaIndexItem[] }>(
+        '/data/gachas.json',
+        schemas.gachas,
+      )
       gachas.value = data.gachas
     }
     return gachas.value
   }
 
   async function loadGachaDetail(slug: string): Promise<GachaDetailData> {
-    return loadJsonCached<GachaDetailData>(`gacha:${slug}`, `/data/gacha/${encodeURIComponent(slug)}.json`)
+    return loadJsonCached<GachaDetailData>(
+      `gacha:${slug}`,
+      `/data/gacha/${encodeURIComponent(slug)}.json`,
+    )
   }
 
   async function ensureCollabs(): Promise<CollabIndex> {
     if (!collabs.value) {
-      collabs.value = await loadJsonCached<CollabIndex>('collabs', '/data/collabs.json')
+      collabs.value = await fetchValidated<CollabIndex>('/data/collabs.json', schemas.collabs)
     }
     return collabs.value
   }
 
   async function loadCollabDetail(slug: string): Promise<CollabDetail> {
-    return loadJsonCached<CollabDetail>(`collab:${slug}`, `/data/collab/${encodeURIComponent(slug)}.json`)
+    return loadJsonCached<CollabDetail>(
+      `collab:${slug}`,
+      `/data/collab/${encodeURIComponent(slug)}.json`,
+    )
   }
 
   async function ensureCombos(): Promise<Record<string, FormattedCombo[]>> {
     if (!combos.value) {
       const [rows, scheme] = await Promise.all([
-        loadJsonCached<ComboRow[]>('combos', '/data/combos.json'),
-        loadJsonCached<ComboScheme>('combosScheme', '/data/combos_scheme.json'),
+        fetchValidated<ComboRow[]>('/data/combos.json', schemas.comboRows),
+        fetchValidated<ComboScheme>('/data/combos_scheme.json', schemas.comboScheme),
       ])
       combos.value = formatCombos(rows, scheme)
     }
     return combos.value
   }
 
-  async function ensureMapsAndStages(): Promise<{ maps: any[]; stages: any[] }> {
+  async function ensureMapsAndStages(): Promise<{ maps: MapData[]; stages: StageData[] }> {
     if (!maps.value || !stages.value) {
       // Legacy map.json / stage.json are objects keyed by numeric id; expose
       // id-ascending arrays (like the old IndexedDB cursor order) and a lookup map.
       const [rawMaps, rawStages] = await Promise.all([
-        loadJsonCached<Record<string, any>>('maps', '/data/map.json'),
-        loadJsonCached<Record<string, any>>('stages', '/data/stage.json'),
+        fetchValidated<Record<string, MapData>>('/data/map.json', schemas.maps),
+        fetchValidated<Record<string, StageData>>('/data/stage.json', schemas.stages),
       ])
       const mapList = Object.values(rawMaps).sort((a, b) => a.id - b.id)
       const stageList = Object.values(rawStages).sort((a, b) => a.id - b.id)

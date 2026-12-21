@@ -3,11 +3,11 @@
 export interface GachaIndexItem {
   slug: string
   name: string
-  jp_name: string
+  jp_name?: string
   en_name: string
   img: string
-  width: number
-  height: number
+  width: number | string
+  height: number | string
   type: 'normal' | 'rare' | 'event' | 'category' | string
   collab: boolean
 }

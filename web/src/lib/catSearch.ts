@@ -1,16 +1,32 @@
 import { TextSearcher } from '@/domain/generated/search.mjs'
 import { s2tw } from '@/domain/generated/zh_conv_table.mjs'
 
+/** Minimal structural shape shared by generated Cat/CatForm classes and test fixtures. */
+export interface CatFormLike {
+  id?: number | null
+  name?: string | null
+  jpName?: string | null
+  [key: string]: unknown
+}
+
+export interface CatLike {
+  id: number
+  forms?: readonly CatFormLike[] | null
+  info?: Record<string, unknown> | null
+  obtn?: unknown
+  [key: string]: unknown
+}
+
 export interface CatQueryMatcher {
   key: string
   canonicalKey: string
   qid: number | null
-  matchesForm: (form: any) => boolean
-  matchesCat: (cat: any) => boolean
+  matchesForm: (form: CatFormLike | null | undefined) => boolean
+  matchesCat: (cat: CatLike | null | undefined) => boolean
   /** Relevance score for a single form; 0 means no match. */
-  scoreForm: (form: any) => number
+  scoreForm: (form: CatFormLike | null | undefined) => number
   /** Relevance score for a cat (prefers the form that will be displayed). */
-  scoreCat: (cat: any, preferredForm?: any) => number
+  scoreCat: (cat: CatLike | null | undefined, preferredForm?: CatFormLike) => number
 }
 
 const canonicalCharCache = new Map<string, string>()
@@ -46,20 +62,24 @@ function literalScore(text: unknown, q: string, base: number): number {
   return base + Math.round(coverage * 600) - Math.min(index, 50) * 20
 }
 
+function formsOf(cat: CatLike): readonly CatFormLike[] {
+  return Array.isArray(cat.forms) ? cat.forms : []
+}
+
 /** Build the shared name / Japanese name / simplified-traditional / pinyin matcher. */
 export function createCatQueryMatcher(raw: string): CatQueryMatcher | null {
   const key = String(raw ?? '').toLowerCase().trim()
   if (!key) return null
   const qid = /^\d+$/.test(key) ? parseInt(key, 10) : null
   const canonicalKey = canonicalText(key)
-  const searcher = new TextSearcher(key) as any
+  const searcher = new TextSearcher(key)
 
-  const matchesForm = (form: any): boolean => {
+  const matchesForm = (form: CatFormLike | null | undefined): boolean => {
     if (!form) return false
     return (qid !== null && form.id === qid) || !!searcher.search(form)
   }
 
-  const scoreForm = (form: any): number => {
+  const scoreForm = (form: CatFormLike | null | undefined): number => {
     if (!form) return 0
     if (qid !== null && form.id === qid) return 9000
     const literal = Math.max(
@@ -74,15 +94,14 @@ export function createCatQueryMatcher(raw: string): CatQueryMatcher | null {
     return 2600 + Math.round(coverage * 400)
   }
 
-  const isExactForm = (form: any): boolean => {
-    if (!form) return false
+  const isExactForm = (form: CatFormLike): boolean => {
     return canonicalText(form.name) === canonicalKey || canonicalText(form.jpName) === canonicalKey
   }
 
-  const scoreCat = (cat: any, preferredForm?: any): number => {
+  const scoreCat = (cat: CatLike | null | undefined, preferredForm?: CatFormLike): number => {
     if (!cat) return 0
     if (qid !== null && cat.id === qid) return 9000
-    const forms: any[] = Array.isArray(cat.forms) ? cat.forms : []
+    const forms = formsOf(cat)
     const display = preferredForm ?? forms[forms.length - 1]
     const direct = display ? scoreForm(display) : 0
     if (direct > 0) return direct
@@ -105,10 +124,10 @@ export function createCatQueryMatcher(raw: string): CatQueryMatcher | null {
     canonicalKey,
     qid,
     matchesForm,
-    matchesCat: (cat: any): boolean => {
+    matchesCat: (cat: CatLike | null | undefined): boolean => {
       if (!cat) return false
       if (qid !== null && cat.id === qid) return true
-      return Array.isArray(cat.forms) && cat.forms.some((form: any) => matchesForm(form))
+      return formsOf(cat).some(form => matchesForm(form))
     },
     scoreForm,
     scoreCat,
@@ -116,7 +135,7 @@ export function createCatQueryMatcher(raw: string): CatQueryMatcher | null {
 }
 
 /** Spirit units that are summoned by another cat instead of being rolled normally. */
-export function isSummonSpirit(cat: any): boolean {
+export function isSummonSpirit(cat: CatLike | null | undefined): boolean {
   if (!cat) return false
   const obtn = cat.obtn ?? cat.info?.obtn
   return Array.isArray(obtn) && obtn[0] === '可由貓咪召喚出'
@@ -124,21 +143,21 @@ export function isSummonSpirit(cat: any): boolean {
 
 interface SummonIndex {
   /** Summoner cat ID → spirit cats it can summon. */
-  spiritsByCatId: Map<number, any[]>
+  spiritsByCatId: Map<number, CatLike[]>
 }
 
 const summonIndexCache = new WeakMap<object, SummonIndex>()
 
-function getSummonIndex(cats: readonly any[]): SummonIndex {
+function getSummonIndex(cats: readonly CatLike[]): SummonIndex {
   const cacheKey = cats as unknown as object
   const cached = summonIndexCache.get(cacheKey)
   if (cached) return cached
 
-  const spiritsByQuotedName = new Map<string, any[]>()
+  const spiritsByQuotedName = new Map<string, CatLike[]>()
   for (const cat of cats) {
     if (!isSummonSpirit(cat)) continue
     const quotes = new Set<string>()
-    for (const form of cat.forms ?? []) {
+    for (const form of formsOf(cat)) {
       for (const text of [form?.name, form?.jpName]) {
         for (const match of String(text ?? '').matchAll(/「([^「」]+)」/g)) {
           const quoted = canonicalText(match[1])
@@ -153,11 +172,11 @@ function getSummonIndex(cats: readonly any[]): SummonIndex {
     }
   }
 
-  const spiritsByCatId = new Map<number, any[]>()
+  const spiritsByCatId = new Map<number, CatLike[]>()
   for (const cat of cats) {
     if (isSummonSpirit(cat)) continue
-    const related = new Map<number, any>()
-    for (const form of cat.forms ?? []) {
+    const related = new Map<number, CatLike>()
+    for (const form of formsOf(cat)) {
       for (const text of [form?.name, form?.jpName]) {
         for (const spirit of spiritsByQuotedName.get(canonicalText(text)) ?? []) {
           related.set(spirit.id, spirit)
@@ -173,7 +192,7 @@ function getSummonIndex(cats: readonly any[]): SummonIndex {
 }
 
 export interface CatSearchMatch {
-  cat: any
+  cat: CatLike
   score: number
   order: number
   /** Matched the query by itself (not only pulled in as a summoned spirit). */
@@ -186,7 +205,10 @@ export interface CatSearchMatch {
  * Search a cat list ordered by relevance. When a summoner matches, its
  * summonable spirit(s) are returned right after it so both pages stay useful.
  */
-export function searchCatMatches(cats: readonly any[] | null | undefined, raw: string): CatSearchMatch[] {
+export function searchCatMatches(
+  cats: readonly CatLike[] | null | undefined,
+  raw: string,
+): CatSearchMatch[] {
   const matcher = createCatQueryMatcher(raw)
   if (!matcher || !cats) return []
   const scored: CatSearchMatch[] = []
@@ -197,7 +219,7 @@ export function searchCatMatches(cats: readonly any[] | null | undefined, raw: s
     const cat = cats[index]
     if (!cat) continue
     orderById.set(cat.id, index)
-    const forms: any[] = Array.isArray(cat.forms) ? cat.forms : []
+    const forms = formsOf(cat)
     const score = matcher.scoreCat(cat, forms[forms.length - 1])
     if (score <= 0) continue
     const entry: CatSearchMatch = { cat, score, order: index, direct: true, related: false }
@@ -208,7 +230,7 @@ export function searchCatMatches(cats: readonly any[] | null | undefined, raw: s
   // Numeric ID searches stay exact: do not pull in related spirits.
   if (matcher.qid === null && scored.length) {
     const { spiritsByCatId } = getSummonIndex(cats)
-    const relatedScores = new Map<number, { spirit: any; score: number }>()
+    const relatedScores = new Map<number, { spirit: CatLike; score: number }>()
     for (const entry of scored) {
       if (!entry.direct) continue
       for (const spirit of spiritsByCatId.get(entry.cat.id) ?? []) {
@@ -241,8 +263,12 @@ export function searchCatMatches(cats: readonly any[] | null | undefined, raw: s
 }
 
 /** Search a cat list ordered by match relevance, optionally capping after ranking. */
-export function searchCatList(cats: readonly any[] | null | undefined, raw: string, limit?: number): any[] {
+export function searchCatList<T extends CatLike>(
+  cats: readonly T[] | null | undefined,
+  raw: string,
+  limit?: number,
+): T[] {
   const matches = searchCatMatches(cats, raw)
   const top = limit !== undefined ? matches.slice(0, limit) : matches
-  return top.map(item => item.cat)
+  return top.map(item => item.cat as T)
 }

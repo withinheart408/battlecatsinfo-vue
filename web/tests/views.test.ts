@@ -1,4 +1,4 @@
-﻿// Integration tests: mount the real router + views against public/data.
+// Integration tests: mount the real router + views against public/data.
 import { describe, expect, it, beforeEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -66,19 +66,19 @@ describe('views smoke', () => {
     const { wrapper } = await mountAt('/')
     const srcs = wrapper.findAll('.card-art img').map(i => i.attributes('src'))
     expect(srcs).toEqual([
-      '/img-opt/v1/i/o/cats@160.webp',
-      '/img-opt/v1/i/o/enemy@160.webp',
-      '/img-opt/v1/i/o/gacha@160.webp',
-      '/img-opt/v1/i/o/stageUL@160.webp',
+      '/img-opt/v2/i/o/cats@160.webp',
+      '/img-opt/v2/i/o/enemy@160.webp',
+      '/img-opt/v2/i/o/gacha@160.webp',
+      '/img-opt/v2/i/o/stageUL@160.webp',
     ])
   })
 
-  it('images: local image tags all point at /img-opt/v1', async () => {
+  it('images: local image tags all point at /img-opt/v2', async () => {
     for (const path of ['/cats?form=5', '/enemies', '/gachas/Ancient_Eggs', '/collabs/Gudetama', '/stage?s=0-0-0', '/compare?forms=0-0,1-2']) {
       const { wrapper } = await mountAt(path)
       const srcs = wrapper.findAll('img').map(i => i.attributes('src') ?? '')
       expect(srcs.filter(s => s.startsWith('/img/')), path).toEqual([])
-      expect(srcs.some(s => s.startsWith('/img-opt/v1/')), path).toBe(true)
+      expect(srcs.some(s => s.startsWith('/img-opt/v2/')), path).toBe(true)
     }
   })
 
@@ -97,8 +97,8 @@ describe('views smoke', () => {
   it('gacha detail: banner uses optimized WebP with responsive srcset', async () => {
     const { wrapper } = await mountAt('/gachas/Ancient_Eggs')
     const banner = wrapper.find('.banner img')
-    expect(banner.attributes('src')).toBe('/img-opt/v1/b/ancient_eggs.webp')
-    expect(banner.attributes('srcset')).toContain('/img-opt/v1/b/ancient_eggs@640.webp 640w')
+    expect(banner.attributes('src')).toBe('/img-opt/v2/b/ancient_eggs.webp')
+    expect(banner.attributes('srcset')).toContain('/img-opt/v2/b/ancient_eggs@640.webp 640w')
   })
 
   it('collab detail: renders sections for a known collab', async () => {

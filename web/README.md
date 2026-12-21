@@ -91,12 +91,12 @@ npm run data           # 完整重建数据（会执行仓库根目录的 node b
    # 依赖：python -m pip install pillow
    ```
 
-2. 产物上传部署到 `/var/www/battlecats-opt/img-opt/v1/`（目录版本化，旧缓存不失效），nginx 的 `/img-opt/` 以 `immutable` 长缓存提供；缺失的 WebP 由 `@img_opt_fallback` 回退到原始 `/img/*.png`（包括旧站回源 GitHub Pages 的图）。
+2. 产物上传部署到 `/var/www/battlecats-opt/img-opt/v2/`（目录版本化，旧缓存不失效），nginx 的 `/img-opt/` 以 `immutable` 长缓存提供；缺失的 WebP 由 `@img_opt_fallback` 回退到原始 `/img/*.png`（包括旧站回源 GitHub Pages 的图）。
 3. 前端 `src/lib/images.ts` 提供 `optImage(src, width?)` 与 `optSrcset(src)`：
-   - 本地 `/img/...png` 改写为 `/img-opt/v1/...webp`，外链（imgur / meee）原样保留；
+   - 本地 `/img/...png` 改写为 `/img-opt/v2/...webp`，外链（imgur / meee）原样保留；
    - 首页 68px 卡片图固定请求 `@160.webp`；转蛋/合作大图使用 `srcset` 让浏览器按视口选 320/640 档；
    - 重新生成图片集时同步递增 `IMG_OPT_PREFIX`（`v2`、`v3`…），避免旧的长缓存命中旧图。
-4. 本地 `npm run dev` 设置 `DEV_IMG_ORIGIN` 时，Vite 代理会把 `/img-opt/v1/x@160.webp` 重写回旧站的 `/img/x.png`，无需本地准备优化图。
+4. 本地 `npm run dev` 设置 `DEV_IMG_ORIGIN` 时，Vite 代理会把 `/img-opt/v2/x@160.webp` 重写回旧站的 `/img/x.png`，无需本地准备优化图。
 
 ### 本地开发说明
 
@@ -110,5 +110,5 @@ npm run data           # 完整重建数据（会执行仓库根目录的 node b
 - `/assets/`（带内容哈希）：长缓存 `immutable`
 - `/data/`：`no-cache`（JSON 数据会随版本更新）
 - `/img/`：由旧站/图片目录提供（本站不打包图片）
-- `/img-opt/v1/`：预压缩 WebP 图片（`/var/www/battlecats-opt/img-opt/v1/`，长缓存 `immutable`，缺档回退 `/img/`）
+- `/img-opt/v2/`：预压缩 WebP 图片（`/var/www/battlecats-opt/img-opt/v2/`，长缓存 `immutable`，缺档回退 `/img/`）
 - 请通过 HTTPS 提供服务；若同源部署在非 `11081` 端口，需同时设置 `VITE_LEGACY_ORIGIN` 指向旧站地址

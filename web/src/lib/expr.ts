@@ -10,10 +10,8 @@ export function simplify(code: string): string {
  * Uses the PEG grammar shipped with the legacy site; the produced JS code is
  * wrapped in `new Function` instead of `eval`.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function compileExpression(code: string): (form: any) => any {
   const pcode = String(pegjs.parse(code || '1'))
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval
   return new Function('form', `return (${pcode});`) as (form: any) => any
 }
 

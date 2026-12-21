@@ -13,7 +13,7 @@ Usage:
 
 The output tree mirrors the source tree (u/358/2.webp, e/1/0.webp, ...).
 Deployment (see deploy_battlecats_vue.sh) extracts it under
-/var/www/battlecats-opt/img-opt/v1/ and nginx serves it at /img-opt/v1/.
+/var/www/battlecats-opt/img-opt/v2/ and nginx serves it at /img-opt/v2/.
 """
 from __future__ import annotations
 

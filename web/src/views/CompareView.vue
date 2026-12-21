@@ -326,7 +326,7 @@ const resolved = computed<ResolvedEntry[]>(() => {
     if (!rawForm) continue
     const key = `${entry.id}-${formIndex}`
     const level = levels[key] ?? defaultLevel(cat)
-    let form = rawForm
+    let form: any
     try {
       form = rawForm.clone()
       form.level = level
@@ -554,10 +554,11 @@ const statMap = computed(() => {
       const width = same ? 100 : value > 0 ? Math.min(100, Math.max(3, ratio * 100)) : 0
       const gapText = row.formatGap ? row.formatGap(diff) : String(round(diff))
       const bestEntry = entries[values.indexOf(bestValue)]
-      let note = ''
-      if (same) note = '相同'
-      else if (isBest) note = bestLabel
-      else note = `${row.gapLabel ?? (mode === 'max' ? '少' : '多')} ${gapText}`
+      const note = same
+        ? '相同'
+        : isBest
+          ? bestLabel
+          : `${row.gapLabel ?? (mode === 'max' ? '少' : '多')} ${gapText}`
       const sign = mode === 'max' ? '−' : '+'
       cells.set(entry.key, {
         best: isBest,

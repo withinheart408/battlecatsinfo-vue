@@ -1,10 +1,13 @@
+import pinyinDataUrl from './pinyin-data.json?url'
+import './mobile-enhance.css'
+
 (function () {
   'use strict'
 
   var MOBILE_QUERY = '(max-width: 699px)'
   var PINYIN_STORAGE_KEY = 'bc-pinyin-search'
   var PINYIN_OUT_OF_ORDER_KEY = 'bc-pinyin-out-of-order'
-  var PINYIN_DATA_URL = '/assets/pinyin-data.f214840da3.json'
+  var PINYIN_DATA_URL = pinyinDataUrl
   var LEGACY_PAGES = {
     'schedule.html': 1,
     'enemy_stage_search.html': 1,
@@ -180,7 +183,7 @@
     var total = 1
     for (var i = 0; i < tokens.length; i++) {
       var tok = tokens[i]
-      var opts = null
+      var opts
       if (tok.t === 'l') opts = [tok.s]
       else if (tok.t === 'c') {
         opts = []
@@ -574,11 +577,13 @@
         : pinyinState.enabled
           ? 'on'
           : 'off'
-    var noteText = ''
-    if (pinyinState.enabled && pinyinState.loading) noteText = '正在載入拼音字典…'
-    else if (pinyinState.enabled && pinyinState.failed) noteText = '拼音字典載入失敗，目前使用一般搜尋'
-    else if (pinyinState.enabled) noteText = '已啟用：在貓咪與敵人搜尋支援全拼與首字母'
-    else noteText = '已關閉：搜尋使用一般名稱比對'
+    var noteText = pinyinState.enabled
+      ? pinyinState.loading
+        ? '正在載入拼音字典…'
+        : pinyinState.failed
+          ? '拼音字典載入失敗，目前使用一般搜尋'
+          : '已啟用：在貓咪與敵人搜尋支援全拼與首字母'
+      : '已關閉：搜尋使用一般名稱比對'
     for (var i = 0; i < buttons.length; i++) {
       var btn = buttons[i]
       var on = pinyinState.enabled ? 'true' : 'false'
@@ -602,10 +607,11 @@
     var buttons = document.querySelectorAll('.bc-pinyin-ooo-switch')
     var on = pinyinState.outOfOrder ? 'true' : 'false'
     var state = !pinyinState.enabled ? 'disabled' : pinyinState.outOfOrder ? 'on' : 'off'
-    var noteText = ''
-    if (!pinyinState.enabled) noteText = '需先開啟上方「拼音搜尋」才能生效'
-    else if (pinyinState.outOfOrder) noteText = '已啟用：相鄰字詞的首字母或完整音節可重排匹配（例如 mjh 與 hjm 等效）'
-    else noteText = '已關閉：拼音按輸入順序匹配'
+    var noteText = !pinyinState.enabled
+      ? '需先開啟上方「拼音搜尋」才能生效'
+      : pinyinState.outOfOrder
+        ? '已啟用：相鄰字詞的首字母或完整音節可重排匹配（例如 mjh 與 hjm 等效）'
+        : '已關閉：拼音按輸入順序匹配'
     for (var i = 0; i < buttons.length; i++) {
       var btn = buttons[i]
       btn.setAttribute('aria-checked', on)

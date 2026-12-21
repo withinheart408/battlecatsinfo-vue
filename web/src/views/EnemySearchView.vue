@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { numStr, numStrT, round } from '@/domain/generated/common.mjs'
 import { TextSearcher } from '@/domain/generated/search.mjs'
 import { enemySpecies, useCatalogStore } from '@/stores/catalog'
+import type { Enemy } from '@/domain/generated/unit.mjs'
 import { usePrefsStore } from '@/stores/prefs'
 import { legacyUrl } from '@/lib/legacy'
 import { optImage } from '@/lib/images'
@@ -34,7 +35,7 @@ const SPECIES_EXPRS = SPECIES_ITEMS.map(i => i.expr)
 
 interface EnemyRow {
   value: number
-  form: any
+  form: Enemy
 }
 
 const SORT_COLUMNS: { key: string; label: string }[] = [
@@ -55,7 +56,7 @@ const router = useRouter()
 
 const loading = ref(true)
 const loadError = ref('')
-const allEnemies = shallowRef<any[] | null>(null)
+const allEnemies = shallowRef<Enemy[] | null>(null)
 
 const query = ref('')
 const perPage = ref(10)
@@ -112,7 +113,7 @@ const filteredResults = computed<EnemyRow[]>(() => {
   const results = sortedResults.value
   if (!key) return results
   const qid = /^\d+$/.test(key) ? parseInt(key, 10) : null
-  const searcher = new TextSearcher(key) as any
+  const searcher = new TextSearcher(key)
   return results.filter(r => r.form.id === qid || searcher.search(r.form))
 })
 
@@ -189,7 +190,7 @@ function calculate(manualCode?: string, opts: { updateUrl?: boolean; keepPage?: 
   }
 
   const enemies = allEnemies.value ?? []
-  let results: any[]
+  let results: Enemy[]
   try {
     const fn = compileExpression(code)
     results = enemies.filter(form => fn(form))

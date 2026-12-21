@@ -2,7 +2,15 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { config, numStr, numStrT, round } from '@/domain/generated/common.mjs'
-import { createCatQueryMatcher, searchCatMatches } from '@/lib/catSearch'
+import { createCatQueryMatcher } from '@/lib/catSearch'
+import {
+  buildAutoFilterCode,
+  filterAndRankCatRows,
+  rankCatRowsBySort,
+  selectFormsForMode,
+  type CatRow,
+} from '@/lib/catListFilter'
+import type { Cat, CatForm } from '@/domain/generated/unit.mjs'
 import { useCatalogStore } from '@/stores/catalog'
 import { MAX_COMPARE, useCompareStore } from '@/stores/compare'
 import { usePrefsStore } from '@/stores/prefs'
@@ -38,11 +46,6 @@ const TRAIT_EXPRS = CAT_TRAIT_ITEMS.map(i => i.expr)
 const ATK_EXPRS = ATK_ITEMS.map(i => i.expr)
 const ABILITY_EXPRS = CAT_ABILITY_ITEMS.map(i => i.expr)
 
-interface CatRow {
-  value: number
-  form: any
-}
-
 const SORT_COLUMNS: { key: string; label: string }[] = [
   { key: 'hp', label: 'HP' },
   { key: 'atkm', label: '攻擊力' },
@@ -62,7 +65,7 @@ const router = useRouter()
 
 const loading = ref(true)
 const loadError = ref('')
-const allCats = shallowRef<any[] | null>(null)
+const allCats = shallowRef<Cat[] | null>(null)
 const compareNotice = ref('')
 let compareNoticeTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -113,7 +116,7 @@ function fmtRound(n: number): string {
   return String(round(n))
 }
 
-const activeCats = computed<any[]>(() => {
+const activeCats = computed<Cat[]>(() => {
   const all = allCats.value ?? []
   if (!onlyFav.value) return all
   const ids = new Set(prefs.starCats.map(c => c.id))
@@ -133,42 +136,10 @@ const filteredResults = computed<CatRow[]>(() => {
   const results = sortedResults.value
   const matcher = createCatQueryMatcher(query.value)
   if (!matcher) return results
-
-  const uniqueCats: any[] = []
-  const seen = new Set<number>()
-  for (const row of results) {
-    const cat = row.form?.base
-    if (!cat || seen.has(cat.id)) continue
-    seen.add(cat.id)
-    uniqueCats.push(cat)
-  }
-  const matches = searchCatMatches(uniqueCats, query.value)
-  const matchById = new Map(matches.map(match => [match.cat.id, match]))
-  const matched = results.filter(row => {
-    const cat = row.form?.base
-    const hit = cat ? matchById.get(cat.id) : undefined
-    if (!hit) return false
-    if (formSelect.value === 0) {
-      return hit.direct ? matcher.matchesForm(row.form) : true
-    }
-    return true
-  })
-
+  const matched = filterAndRankCatRows(results, query.value, formSelect.value, matcher)
   // Keep an explicit table-column sort when the user picked one.
   if (sortedField.value.key) return matched
-
-  const scoreRow = (row: CatRow): number => {
-    const hit = matchById.get(row.form.base.id)
-    if (!hit) return 0
-    if (hit.related) return hit.score
-    return formSelect.value === 0
-      ? matcher.scoreForm(row.form)
-      : matcher.scoreCat(row.form.base, row.form)
-  }
   return matched
-    .map((row, index) => ({ row, index, score: scoreRow(row) }))
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .map(item => item.row)
 })
 
 function onQueryInput(value: string) {
@@ -234,16 +205,15 @@ function syncUrl() {
 // ---------- filtering ----------
 
 function buildAutoCode(): string {
-  const codes: string[] = []
-  const cattypes = orderedSelection(raritySel.value, RARITY_EXPRS)
-  if (cattypes.length) codes.push(cattypes.join('||'))
-  const traits = orderedSelection(traitSel.value, TRAIT_EXPRS)
-  if (traits.length) codes.push(joinTokens(traits, traitMode.value))
-  const atks = orderedSelection(atkSel.value, ATK_EXPRS)
-  if (atks.length) codes.push(joinTokens(atks, atkMode.value))
-  const abs = orderedSelection(abilitySel.value, ABILITY_EXPRS)
-  if (abs.length) codes.push(joinTokens(abs, abilityMode.value))
-  return codes.length ? codes.map(x => `(${x})`).join('&&') : '1'
+  return buildAutoFilterCode({
+    cattypes: orderedSelection(raritySel.value, RARITY_EXPRS),
+    traits: orderedSelection(traitSel.value, TRAIT_EXPRS),
+    atks: orderedSelection(atkSel.value, ATK_EXPRS),
+    abs: orderedSelection(abilitySel.value, ABILITY_EXPRS),
+    traitMode: traitMode.value,
+    atkMode: atkMode.value,
+    abilityMode: abilityMode.value,
+  })
 }
 
 /** `manualCode` is passed when the user explicitly applied a hand-written filter. */
@@ -263,50 +233,29 @@ function calculate(manualCode?: string, opts: { updateUrl?: boolean; keepPage?: 
   defLv.value = Math.min(Math.max(parseInt(String(defLv.value), 10) || 60, 1), 60)
   plusLv.value = Math.min(Math.max(parseInt(String(plusLv.value), 10) || 0, 0), 90)
 
-  let results: any[] = []
+  let rows: CatRow[]
   try {
     const fn = compileExpression(code)
-    const cats = activeCats.value
-    switch (formSelect.value) {
-      case 0:
-        for (const c of cats) results.push(...c.forms)
-        break
-      case 1:
-      case 2:
-      case 3:
-      case 4:
-        for (const c of cats) {
-          const F = c.forms[formSelect.value - 1]
-          if (F) results.push(F)
-        }
-        break
-      case 5:
-        for (const c of cats) results.push(c.forms[c.forms.length - 1])
-        break
-    }
-    results = results.filter(form => {
+    const forms = selectFormsForMode(activeCats.value, formSelect.value).filter(form => {
       form.baseLv = defLv.value
       form.plusLv = plusLv.value
       return fn(form)
     })
+    let sortCode: string
+    try {
+      sortCode = simplify(sortExpr.value) || '1'
+    } catch (ex) {
+      filterError.value = `排序表達式錯誤：${(ex as Error).message ?? ex}`
+      return
+    }
+    try {
+      rows = rankCatRowsBySort(forms, sortCode)
+    } catch (ex) {
+      filterError.value = `排序表達式錯誤：${(ex as Error).message ?? ex}`
+      return
+    }
   } catch (ex) {
     filterError.value = `篩選表達式錯誤：${(ex as Error).message ?? ex}`
-    return
-  }
-
-  let rows: CatRow[]
-  try {
-    const sortCode = simplify(sortExpr.value) || '1'
-    const fn = compileExpression(sortCode)
-    rows = results
-      .map((form) => {
-        const x = fn(form) as unknown
-        const n = typeof x === 'number' ? x : Number(x)
-        return { value: Number.isFinite(n) ? n : 0, form }
-      })
-      .sort((a, b) => b.value - a.value)
-  } catch (ex) {
-    filterError.value = `排序表達式錯誤：${(ex as Error).message ?? ex}`
     return
   }
 
@@ -459,8 +408,8 @@ function isFav(id: number): boolean {
   return prefs.starCats.some(c => c.id === id)
 }
 
-function toggleFav(form: any) {
-  const id = form.id as number
+function toggleFav(form: CatForm) {
+  const id = form.id
   if (isFav(id)) {
     prefs.removeStarCat(id)
   } else {
@@ -479,12 +428,12 @@ function showCompareNotice(message: string) {
   compareNoticeTimer = setTimeout(() => { compareNotice.value = '' }, 2600)
 }
 
-function isCompared(form: any): boolean {
-  return compare.has(form.id as number, form.lvc as number)
+function isCompared(form: CatForm): boolean {
+  return compare.has(form.id, form.lvc)
 }
 
-function toggleCompare(form: any) {
-  const result = compare.toggle({ id: form.id as number, formIndex: form.lvc as number })
+function toggleCompare(form: CatForm) {
+  const result = compare.toggle({ id: form.id, formIndex: form.lvc })
   if (result === 'full') showCompareNotice(`一次最多比較 ${MAX_COMPARE} 隻貓咪，請先移除一隻`)
 }
 
@@ -496,7 +445,7 @@ function goCompare() {
 const compareThumbs = computed(() => {
   const list = allCats.value ?? []
   if (!list.length) return []
-  const byId = new Map(list.map(c => [c.id as number, c]))
+  const byId = new Map<number, Cat>(list.map(c => [c.id, c]))
   return compare.entries.map(entry => {
     const cat = byId.get(entry.id)
     const form = cat?.forms?.[entry.formIndex] ?? cat?.forms?.[cat.forms.length - 1]

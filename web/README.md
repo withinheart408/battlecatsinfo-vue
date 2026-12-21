@@ -8,7 +8,9 @@
 - Vue 3.5（`<script setup>` + Composition API）、TypeScript
 - Vite 8（构建）、Vue Router 5（history 模式）、Pinia 4（偏好设置与目录数据缓存）
 - Naive UI 2（Vue 3 组件库）：经 `src/ui/index.ts` 具名按需引入（依赖 tree-shaking），`src/ui/theme.ts` 提供明暗主题令牌对齐站点配色；`App.vue` 仅挂 `NConfigProvider`，重型组件（弹窗/选择器/分页/标签页等）随路由或异步组件按需加载，首屏 gzip ≈ 99 KB
-- Vitest + happy-dom + `@vue/test-utils`（`tests/`：领域逻辑单测 + 视图冒烟）
+- valibot 1（`src/lib/data-schemas.ts`）：JSON 数据边界的运行时校验，校验失败抛出带字段路径的 `DataValidationError`
+- ESLint 9（flat config）、Vitest + happy-dom + `@vue/test-utils`、Playwright（`e2e/smoke.spec.ts` 冒烟）；GitHub Actions `web-ci.yml` 在 `web/**` 变化时跑全套检查
+- 持续同步上游的约定见 [`UPSTREAM.md`](./UPSTREAM.md)，日常用 `npm run sync-upstream` 一键合并并验证
 
 ## 目录
 
@@ -21,7 +23,7 @@ web/
 │  ├─ components/           顶栏、底栏、筛选芯片组、分页条、即时搜索框
 │  ├─ domain/               旧站数据层适配：common.mjs（fetch 版 shim）+ 生成的 unit/search
 │  ├─ generated/            旧站 parser.js 与 options.json（生成物，git 忽略）
-│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts）、优化图片 URL（images.ts）
+│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts / stageDetail.ts / stageSearch.ts）、比较指标（compareMetrics.ts）、猫咪列表过滤（catListFilter.ts）、数据校验（data-schemas.ts）、即时搜索（liveSearch.ts）、优化图片 URL（images.ts）
 │  ├─ stores/               catalog（数据）、prefs（主题/语言/收藏/宝物等偏好）
 │  ├─ router/               路由表
 │  ├─ ui/                   Naive UI 具名导出与明暗主题 themeOverrides
@@ -63,10 +65,13 @@ web/
 cd web
 npm install            # 依赖安装（国内可加 --registry=https://registry.npmmirror.com）
 npm run dev            # 首次会先跑 scripts/build-data.mjs --if-missing
-npm test               # vitest：领域单测 + 视图冒烟
+npm run lint           # ESLint
 npm run typecheck      # vue-tsc -b
+npm test               # vitest：领域单测 + 视图冒烟
 npm run build          # 类型检查 + vite build → dist/
+npm run e2e            # Playwright 冒烟（本地默认用系统 Chrome）
 npm run data           # 完整重建数据（会执行仓库根目录的 node build.js）
+npm run sync-upstream  # 合并上游 origin/master 并自动重建数据、跑 lint/typecheck/test/build/e2e
 ```
 
 ### 数据管线

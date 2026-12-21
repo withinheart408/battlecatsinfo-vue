@@ -7,7 +7,8 @@ import './styles/main.css'
 import '../overlay/mobile-enhance.js'
 
 // Stable bridge for the mobile-enhance overlay (home instant search).
-;(window as any).__bcSearchModule = { t: TextSearcher, n: stagePageHref }
+// Typed bridge for the mobile-enhance overlay; env.d.ts keeps the global loose.
+window.__bcSearchModule = { t: TextSearcher, n: stagePageHref }
 
 const app = createApp(App)
 app.use(createPinia())

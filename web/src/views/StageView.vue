@@ -2,34 +2,59 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { numStr } from '@/domain/generated/common.mjs'
-import { TextSearcher } from '@/domain/generated/search.mjs'
-import { catEnv, loadCat } from '@/domain/generated/unit.mjs'
+import { catEnv, loadCat, type Cat } from '@/domain/generated/unit.mjs'
 import { legacyUrl } from '@/lib/legacy'
 import { optImage } from '@/lib/images'
 import {
   QQ,
-  StageLimit,
   createEnergy,
   fixStar,
-  formatStageTime,
   fromV,
-  getDropData,
-  getRarityString,
   mapDisplayName,
-  mapNameOf,
   parseCondition,
-  parseEnemyLines,
-  parseExStage,
-  rewardIdForIcon,
   stageDisplayName,
-  stageNameOf,
   stageQueryFromIds,
   type ConditionNode,
   type MapData,
-  type Reward,
   type StageData,
   type StageMode,
 } from '@/lib/stage'
+import {
+  buildAbyssalRows,
+  buildDropRows,
+  buildEnemyRows,
+  buildExInfo,
+  buildLimitText,
+  buildMaterialRows,
+  buildMatHeaderText,
+  buildTimeRows,
+  buildWarnings,
+  categoryMaps,
+  categoryTitle,
+  formatStageTimeFor,
+  secondTimeText,
+  type AbyssalRow,
+  type ExInfo,
+  type MaterialRow,
+  type RewardRow,
+  type TimeRow,
+  type WarningLine,
+} from '@/lib/stageDetail'
+import {
+  FILTER_GROUPS,
+  SPECIAL_FILTERS,
+  buildStageSearch,
+  defaultMapHref as mapHrefFromBundle,
+  defaultStageHref as stageHrefFromBundle,
+  rewardFilterSearch,
+  runSpecialFilterSearch,
+  selectionFromMapTarget,
+  stageLabelFor,
+  type FilterCell,
+  type FilterResult,
+  type SearchResultRow,
+  type SpecialFilter,
+} from '@/lib/stageSearch'
 import { useCatalogStore } from '@/stores/catalog'
 import { usePrefsStore } from '@/stores/prefs'
 import { useStageStore, type StageBundle } from '@/stores/stage'
@@ -46,7 +71,7 @@ const stageStore = useStageStore()
 const loading = ref(true)
 const loadError = ref('')
 const bundle = shallowRef<StageBundle | null>(null)
-const catList = shallowRef<any[]>([])
+const catList = shallowRef<Cat[]>([])
 
 const m1 = ref(0)
 const m2 = ref(0)
@@ -82,14 +107,6 @@ const stageFrames = computed(() => {
 })
 
 const schemes = computed(() => bundle.value?.schemes ?? null)
-
-function categoryMaps(catIndex: number, b: StageBundle, mode: StageMode): MapData[] {
-  const cat = b.categories[mode]?.[catIndex]
-  if (!cat) return []
-  if (cat.maps) return cat.maps.map(id => b.mapById.get(id)).filter((m): m is MapData => !!m)
-  const group = cat.group ?? catIndex
-  return b.mapsByGroup.get(group) ?? []
-}
 
 const categoryOptions = computed(() => {
   const b = bundle.value
@@ -148,61 +165,24 @@ const titleTw = computed(() => {
   const map = currentMap.value
   const stage = currentStage.value
   if (!map || !stage) return ''
-  if (hasMapsList.value) return [map.name || QQ, stage.name || QQ].join(' - ')
-  return [currentCategory.value?.name || QQ, map.name || QQ, stage.name || QQ].join(' - ')
+  return categoryTitle(currentCategory.value, map, stage, hasMapsList.value, false)
 })
 
 const titleJp = computed(() => {
   const map = currentMap.value
   const stage = currentStage.value
   if (!map || !stage) return ''
-  if (hasMapsList.value) return [map.nameJp || QQ, stage.nameJp || QQ].join(' - ')
-  return [currentCategory.value?.name_jp || QQ, map.nameJp || QQ, stage.nameJp || QQ].join(' - ')
+  return categoryTitle(currentCategory.value, map, stage, hasMapsList.value, true)
 })
 
 /* ---------------------------------------------------------------- warnings */
-
-interface WarningLine {
-  cls: string
-  text: string
-  abbr?: string
-}
 
 const warnings = computed<WarningLine[]>(() => {
   const map = currentMap.value
   const stage = currentStage.value
   const b = bundle.value
   if (!map || !stage || !b) return []
-  const flags2 = map.flags ?? 0
-  const flags3 = stage.flags ?? 0
-  const out: WarningLine[] = []
-  if (flags2 & 32) out.push({ cls: 'I', text: '※此道場可以透過擊敗敵人來獲得金錢' })
-  if (flags2 & 16) {
-    out.push({
-      cls: 'w',
-      text: '此地圖已不再使用',
-      abbr: '此資訊僅適用於日文版，海外版可能仍在使用此地圖',
-    })
-  }
-  if (flags2 & 4) out.push({ cls: 'abyssal', text: '開放深淵關卡' })
-  if (map.resetMode) {
-    const text = b.schemes.resetModes[map.resetMode - 1]
-    if (text) out.push({ cls: 'I', text })
-  }
-  if (map.wait) out.push({ cls: 'W', text: `成功挑戰冷卻時長：${map.wait}` })
-  if (map.costmulti) out.push({ cls: 'I', text: `召喚金額倍率：${map.costmulti}` })
-  if (flags2 & 1) out.push({ cls: 'I', text: '全破後隱藏' })
-  if (currentCategory.value?.forbid_gold_cpu || flags2 & 2) {
-    out.push({ cls: 'W', text: '※掃蕩不可※' })
-  }
-  if (flags2 & 8) out.push({ cls: 'I', text: '通關後可觀看廣告獲得2倍XP' })
-  if (flags3 & 1) out.push({ cls: 'w', text: '※接關不可※' })
-  if (flags3 & 2) out.push({ cls: 'w', text: '※速攻不可（城堡盾）※' })
-  if (map.specialCond) {
-    out.push({ cls: 'w', text: map.specialCond })
-    if (map.invalidCombos) out.push({ cls: 'W', text: map.invalidCombos })
-  }
-  return out
+  return buildWarnings(map, stage, b, currentCategory.value)
 })
 
 const fixedLineup = computed(() => {
@@ -242,47 +222,20 @@ const showWarnings = computed(() => {
 /* ---------------------------------------------------------------- limits */
 
 const catById = computed(() => {
-  const map = new Map<number, any>()
+  const map = new Map<number, Cat>()
   for (const c of catList.value) map.set(c.i, c)
   return map
 })
 
-function formatGroup(ids: number[]): string {
-  const cats = catById.value
-  const names = ids.map(id => {
-    const cat = cats.get(id)
-    const f = cat?.forms?.[0]
-    return f ? f.name || f.jp_name || '?' : `#${id}`
-  })
-  return names.join('、')
-}
-
-const limitText = computed(() => {
-  const map = currentMap.value
-  const b = bundle.value
-  const s = schemes.value
-  if (!map?.limit || !b || !s) return ''
-  const theStar = effectiveStar.value - 1
-  const lim = new StageLimit()
-  for (const x of map.limit) {
-    const l = new StageLimit(x, s.lmGrp)
-    if ((l.star === -1 || l.star === theStar) && (l.sid === -1 || l.sid === m3.value)) {
-      lim.combine(l)
-    }
-  }
-  const parts: string[] = []
-  if (lim.rare) parts.push('稀有度：' + getRarityString(b.rarities, lim.rare))
-  if (lim.num) parts.push('最多可出戰角色數量：' + lim.num)
-  if (lim.max && lim.min) parts.push(`生產成本${lim.min}元與${lim.max}元之間`)
-  else if (lim.max) parts.push(`生產成本${lim.max}元以下`)
-  else if (lim.min) parts.push(`生產成本${lim.min}元以上`)
-  if (lim.line) parts.push('出陣列表：僅限第1頁')
-  if (lim.group && lim.group[1].length) {
-    if (lim.group[0] === 2) parts.push('無法出擊的角色：' + formatGroup(lim.group[1]))
-    else parts.push('指定角色：' + formatGroup(lim.group[1]))
-  }
-  return parts.join('，')
-})
+const limitText = computed(() =>
+  buildLimitText(
+    currentMap.value,
+    bundle.value,
+    effectiveStar.value,
+    m3.value,
+    catById.value,
+  ),
+)
 
 /* ---------------------------------------------------------------- basic info */
 
@@ -374,141 +327,40 @@ function condMapName(mapId: number): string {
 
 /* ---------------------------------------------------------------- rewards */
 
-interface RewardRow {
-  key: number
-  name: string
-  icon: string
-  cid?: number
-  chance: string
-  limit: string
-}
-
 const dropRows = computed<RewardRow[]>(() => {
   const stage = currentStage.value
   const b = bundle.value
-  if (!stage?.drop || !b) return []
-  const chances = getDropData(stage.drop, stage)
-  const rows: RewardRow[] = []
-  for (let i = 0; i < stage.drop.length; i++) {
-    if (!chances[i]) continue
-    const v = stage.drop[i]!
-    const rw: Reward | undefined = b.rewards[String(v[1])]
-    if (!rw) continue
-    const chance =
-      numStr(chances[i]) +
-      '%' +
-      (i === 0 && v[0] !== 100 && stage.rand !== -4 ? ' （寶雷）' : '')
-    const lim =
-      stage.rand === -3 ||
-      (!i && (stage.rand === 1 || stage.rand === 2 || (v[1] >= 1e3 && v[1] < 3e4)))
-        ? '一次'
-        : '無'
-    rows.push({
-      key: i,
-      name: rw.cid !== undefined ? rw.name || `#${rw.id}` : `${rw.name} ×${numStr(v[2])}`,
-      icon: rw.icon,
-      cid: rw.cid,
-      chance,
-      limit: lim,
-    })
-  }
-  return rows
+  return stage && b ? buildDropRows(stage, b) : []
 })
-
-interface AbyssalRow {
-  key: number
-  name: string
-  icon: string
-  cid?: number
-  count: string
-}
 
 const abyssalRows = computed<AbyssalRow[]>(() => {
   const stage = currentStage.value
   const b = bundle.value
-  if (!stage?.abyssalRewards || !b) return []
-  const rows: AbyssalRow[] = []
-  stage.abyssalRewards.forEach((v, i) => {
-    const rw: Reward | undefined = b.rewards[String(v[1])]
-    if (!rw) return
-    rows.push({
-      key: i,
-      name: rw.cid !== undefined ? rw.name || `#${rw.id}` : `${rw.name} ×${numStr(v[2])}`,
-      icon: rw.icon,
-      cid: rw.cid,
-      count: `第${v[0]}次`,
-    })
-  })
-  return rows
+  return stage && b ? buildAbyssalRows(stage, b) : []
 })
 
-const materialRows = computed(() => {
+const materialRows = computed<MaterialRow[]>(() => {
   const map = currentMap.value
   const stage = currentStage.value
   const b = bundle.value
-  if (!map?.matDrops || !stage || !b) return []
-  const rows: { key: number; name: string; icon: string; chance: string }[] = []
-  for (let i = 1; i < map.matDrops.length; i++) {
-    const x = map.matDrops[i]
-    if (!x) continue
-    const rw = b.schemes.matDrops[i - 1]
-    if (rw === undefined) continue
-    const reward: Reward | undefined = b.rewards[String(rw)]
-    rows.push({
-      key: i,
-      name: reward?.name ?? `#${rw}`,
-      icon: `/img/r/${rw}.png`,
-      chance: `${x}%`,
-    })
-  }
-  return rows
+  return map && stage && b ? buildMaterialRows(map, stage, b) : []
 })
 
-const matHeaderText = computed(() => {
-  const stage = currentStage.value
-  const map = currentMap.value
-  if (!stage || !map) return ''
-  const mult = map.matMults?.[effectiveStar.value - 1]
-  const n = ~~Math.round((stage.maxMat ?? 0) * (mult ?? NaN))
-  return `抽選次數：${Number.isFinite(n) ? n : 0}回`
-})
+const matHeaderText = computed(() =>
+  buildMatHeaderText(currentMap.value, currentStage.value, effectiveStar.value),
+)
 
-const timeRows = computed(() => {
+const timeRows = computed<TimeRow[]>(() => {
   const stage = currentStage.value
   const b = bundle.value
-  if (!stage?.time || !b) return []
-  const rows: { key: number; name: string; icon: string; cid?: number; count: string; time: string }[] = []
-  stage.time.forEach((v, i) => {
-    const rw: Reward | undefined = b.rewards[String(v[1])]
-    if (!rw) return
-    rows.push({
-      key: i,
-      name: rw.cid !== undefined ? rw.name || `#${rw.id}` : `${rw.name} ×${numStr(v[2])}`,
-      icon: rw.icon,
-      cid: rw.cid,
-      count: String(v[2] ?? ''),
-      time: String(v[0] ?? ''),
-    })
-  })
-  return rows
+  return stage && b ? buildTimeRows(stage, b) : []
 })
 
 /* ---------------------------------------------------------------- EX stages */
 
-const exInfo = computed(() => {
-  const stage = currentStage.value
-  const b = bundle.value
-  if (!stage?.exStage || !b) return null
-  const parsed = parseExStage(stage.exStage)
-  if (parsed.kind === 'special') {
-    const ids = (parsed.stageIds ?? []).filter(id => b.stageById.has(id))
-    return { kind: 'special' as const, text: parsed.text ?? '', stageIds: ids }
-  }
-  if (parsed.kind === 'table') {
-    return { kind: 'table' as const, rows: parsed.rows ?? [] }
-  }
-  return null
-})
+const exInfo = computed<ExInfo | null>(() =>
+  bundle.value ? buildExInfo(currentStage.value, bundle.value) : null,
+)
 
 /* ---------------------------------------------------------------- enemies */
 
@@ -516,16 +368,13 @@ const enemyRows = computed(() => {
   const stage = currentStage.value
   const b = bundle.value
   if (!stage || !b) return []
-  const { rows } = parseEnemyLines(stage, b.enemyNames, m1.value, stageCrownMult.value)
-  return rows.map(row => ({
-    ...row,
-    magText: row.hpMs === row.atkMs ? row.hpMs : `HP:${row.hpMs}, ATK:${row.atkMs}`,
-  }))
+  return buildEnemyRows(stage, b, m1.value, stageCrownMult.value)
 })
 
+const stageTimeFormatter = computed(() => formatStageTimeFor(stageFrames.value))
+
 function formatTime(raw: string | undefined): string {
-  if (!raw) return ''
-  return formatStageTime(raw, stageFrames.value)
+  return stageTimeFormatter.value(raw)
 }
 
 function enemyHref(row: { enemyId: number; stageMult: number; stageAtkMult: number; noStageMag: boolean }) {
@@ -534,35 +383,10 @@ function enemyHref(row: { enemyId: number; stageMult: number; stageAtkMult: numb
 }
 
 function secondTime(row: { second: string; secondEnd: string }): string {
-  if (!row.second) return '-'
-  const a = formatTime(row.second)
-  if (row.secondEnd) return `${a}~${formatTime(row.secondEnd)}`
-  return a
+  return secondTimeText(row, formatTime)
 }
 
 /* ---------------------------------------------------------------- search */
-
-interface SearchResultRow {
-  kind: 'stage' | 'map'
-  id: number
-  href: string
-  labelHtml: string
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
-function fragToHtml(frag: DocumentFragment): string {
-  const div = document.createElement('div')
-  div.appendChild(frag)
-  return div.innerHTML
-}
 
 function resolveQueryPath(): string {
   if (props.mode === 'official') return '/stage/official'
@@ -571,58 +395,19 @@ function resolveQueryPath(): string {
 }
 
 function defaultStageHref(stageId: number): string {
-  const b = bundle.value
-  if (!b) return '/stage'
-  const s = stageQueryFromIds(b.categories.default, b.mapById, b.maps, stageId, false)
-  return `/stage?s=${s}`
+  return stageHrefFromBundle(bundle.value, stageId)
 }
 
 function defaultMapHref(mapId: number): string {
-  const b = bundle.value
-  if (!b) return '/stage'
-  const s = stageQueryFromIds(b.categories.default, b.mapById, b.maps, mapId, true)
-  return `/stage?s=${s}`
+  return mapHrefFromBundle(bundle.value, mapId)
 }
 
 function stageLabel(stageId: number): string {
-  const stage = bundle.value?.stageById.get(stageId)
-  return stage ? stageNameOf(stage) : `#${stageId}`
+  return stageLabelFor(bundle.value, stageId)
 }
 
 function buildSearch(q: string): SearchResultRow[] {
-  const b = bundle.value
-  if (!b) return []
-  const searcher = new TextSearcher(q, { withDetails: true, fields: ['name', 'nameJp'] }) as any
-  const groups = b.categories.default
-  const out: SearchResultRow[] = []
-  for (const stage of b.stages) {
-    const hit = searcher.search(stage)
-    if (!hit) continue
-    const mapId = Math.floor(stage.id / 1000)
-    const map = b.mapById.get(mapId)
-    const groupIdx = Math.floor(stage.id / 1000000)
-    const groupName = escapeHtml(groups[groupIdx]?.name || '')
-    const mapName = escapeHtml(mapNameOf(map))
-    out.push({
-      kind: 'stage',
-      id: stage.id,
-      href: defaultStageHref(stage.id),
-      labelHtml: `${groupName} - ${mapName} - ${fragToHtml(searcher.highlight(hit.value))}`,
-    })
-  }
-  for (const map of b.maps) {
-    const hit = searcher.search(map)
-    if (!hit) continue
-    const groupIdx = Math.floor(map.id / 1000)
-    const groupName = escapeHtml(groups[groupIdx]?.name || '')
-    out.push({
-      kind: 'map',
-      id: map.id,
-      href: defaultMapHref(map.id),
-      labelHtml: `${groupName} - ${fragToHtml(searcher.highlight(hit.value))}`,
-    })
-  }
-  return out
+  return buildStageSearch(bundle.value, q)
 }
 
 function runSearch(q: string) {
@@ -648,162 +433,6 @@ function openSearchResult(r: SearchResultRow) {
 
 /* ---------------------------------------------------------------- filters */
 
-interface FilterCell {
-  text: string
-  stageId?: number
-  mapId?: number
-  catIndex?: number
-}
-
-interface FilterResult {
-  title: string
-  columns: string[]
-  rows: FilterCell[][]
-}
-
-interface SpecialFilter {
-  w: number
-  h: number
-  title: string
-  slug: string
-  kind: 'mapflag' | 'costmulti' | 'stageflag' | 'enemy' | 'gold'
-  arg?: number | string
-}
-
-const SPECIAL_FILTERS: SpecialFilter[] = [
-  { w: 106, h: 106, title: '開放深淵關卡', slug: 'sm10', kind: 'mapflag', arg: 4 },
-  { w: 128, h: 128, title: '雙倍經驗廣告', slug: 'sm11', kind: 'mapflag', arg: 8 },
-  { w: 192, h: 192, title: '特殊角色價格', slug: 'sm13', kind: 'costmulti' },
-  { w: 300, h: 300, title: '已棄用', slug: 'sm12', kind: 'mapflag', arg: 16 },
-  { w: 90, h: 90, title: '速攻不可', slug: 'sm00', kind: 'stageflag', arg: 2 },
-  { w: 80, h: 80, title: '掃蕩不可', slug: 'sm01', kind: 'gold' },
-  { w: 64, h: 64, title: '惡魔塔', slug: 'sc00', kind: 'enemy', arg: 'fy' },
-  { w: 64, h: 64, title: '損毀的波動塔', slug: 'sc01', kind: 'enemy', arg: '8o' },
-  { w: 64, h: 64, title: '波動塔', slug: 'sc02', kind: 'enemy', arg: '8r' },
-  { w: 64, h: 64, title: '詛咒塔', slug: 'sc03', kind: 'enemy', arg: 'ei' },
-  { w: 64, h: 64, title: '烈波塔', slug: 'sc04', kind: 'enemy', arg: 'ek' },
-]
-
-const FILTER_GROUPS: number[][] = [
-  [0, 1, 2, 3, 4, 5, 55, 56, 57],
-  [22, 6, 105, 155, 156, 20, 21, 157, 29, 145],
-  [50, 51, 52, 53, 54, 58],
-  [30, 31, 32, 33, 34, 43, 41, 160, 164],
-  [35, 36, 37, 38, 39, 40, 42, 161, 44],
-  [167, 168, 169, 170, 171, 184],
-  [179, 180, 181, 182, 183],
-  [24, 25, 162, 260, 205, 214, 215, 216, 259, 235, 242, 221, 255, 227, 267],
-  [163, 178, 198, 231],
-  [85, 86, 87, 88, 89, 90, 91, 140],
-]
-
-function categoryLabel(groupIdx: number): string {
-  const b = bundle.value
-  return b?.categories.default[groupIdx]?.name || `#${groupIdx}`
-}
-
-function searchMapFlag(flag: number): FilterResult {
-  const b = bundle.value!
-  const rows: FilterCell[][] = []
-  for (const map of b.maps) {
-    if (!((map.flags ?? 0) & flag)) continue
-    const groupIdx = Math.floor(map.id / 1000)
-    rows.push([
-      { text: categoryLabel(groupIdx), catIndex: groupIdx },
-      { text: mapNameOf(map), mapId: map.id },
-    ])
-  }
-  return { title: '地圖篩選結果', columns: ['分類', '地圖'], rows }
-}
-
-function searchCostMulti(): FilterResult {
-  const b = bundle.value!
-  const rows: FilterCell[][] = []
-  for (const map of b.maps) {
-    if (!map.costmulti) continue
-    const groupIdx = Math.floor(map.id / 1000)
-    rows.push([
-      { text: categoryLabel(groupIdx), catIndex: groupIdx },
-      { text: mapNameOf(map), mapId: map.id },
-      { text: String(map.costmulti) },
-    ])
-  }
-  return { title: '召喚金額倍率', columns: ['分類', '地圖', '召喚金額倍率'], rows }
-}
-
-function searchStageFlag(flag: number): FilterResult {
-  const b = bundle.value!
-  const rows: FilterCell[][] = []
-  for (const stage of b.stages) {
-    if (!((stage.flags ?? 0) & flag)) continue
-    const mapId = Math.floor(stage.id / 1000)
-    rows.push([
-      { text: mapNameOf(b.mapById.get(mapId)), mapId },
-      { text: stageNameOf(stage), stageId: stage.id },
-    ])
-  }
-  return { title: '關卡篩選結果', columns: ['地圖', '關卡'], rows }
-}
-
-function searchEnemy(prefix: string): FilterResult {
-  const b = bundle.value!
-  const rows: FilterCell[][] = []
-  for (const stage of b.stages) {
-    if (!(stage.enemyLines || '').startsWith(prefix)) continue
-    const mapId = Math.floor(stage.id / 1000)
-    rows.push([
-      { text: mapNameOf(b.mapById.get(mapId)), mapId },
-      { text: stageNameOf(stage), stageId: stage.id },
-    ])
-  }
-  return { title: '敵人出現關卡', columns: ['地圖', '關卡'], rows }
-}
-
-function searchGold(): FilterResult {
-  const b = bundle.value!
-  const rows: FilterCell[][] = []
-  const groups = b.categories.default
-  groups.forEach((cat, i) => {
-    if (cat.forbid_gold_cpu) {
-      rows.push([
-        { text: cat.name || `#${i}`, catIndex: i },
-        { text: '<全地圖皆不可掃蕩>' },
-      ])
-    }
-  })
-  for (const map of b.maps) {
-    if (!((map.flags ?? 0) & 2)) continue
-    const groupIdx = Math.floor(map.id / 1000)
-    rows.push([
-      { text: categoryLabel(groupIdx), catIndex: groupIdx },
-      { text: mapNameOf(map), mapId: map.id },
-    ])
-  }
-  return { title: '掃蕩不可', columns: ['分類', '地圖'], rows }
-}
-
-function searchReward(r: number): FilterResult {
-  const b = bundle.value!
-  const rows: FilterCell[][] = []
-  const rewardName = b.rewards[String(r)]?.name ?? `#${r}`
-  for (const stage of b.stages) {
-    const drop = stage.drop
-    if (!drop) continue
-    for (const entry of drop) {
-      if (entry[1] !== r) continue
-      const mapId = Math.floor(stage.id / 1000)
-      rows.push([
-        { text: mapNameOf(b.mapById.get(mapId)) },
-        { text: stageNameOf(stage), stageId: stage.id },
-        { text: createEnergy(stage.energy, b.rewards) },
-        { text: `${rewardName} ×${entry[2]}` },
-      ])
-      break
-    }
-  }
-  return { title: `掉落：${rewardName}`, columns: ['地圖', '關卡', '統率力', '掉落'], rows }
-}
-
 function runFilterResult(res: FilterResult) {
   filterOpen.value = false
   filterResult.value = res
@@ -811,18 +440,13 @@ function runFilterResult(res: FilterResult) {
 }
 
 function runSpecialFilter(s: SpecialFilter) {
-  if (s.kind === 'mapflag') runFilterResult(searchMapFlag(Number(s.arg)))
-  else if (s.kind === 'costmulti') runFilterResult(searchCostMulti())
-  else if (s.kind === 'stageflag') runFilterResult(searchStageFlag(Number(s.arg)))
-  else if (s.kind === 'enemy') runFilterResult(searchEnemy(String(s.arg)))
-  else runFilterResult(searchGold())
+  const b = bundle.value
+  if (b) runFilterResult(runSpecialFilterSearch(b, s))
 }
 
 function runRewardFilter(v: number) {
   const b = bundle.value
-  if (!b) return
-  const id = rewardIdForIcon(`/img/r/${v}.png`, b.rewards, v)
-  runFilterResult(searchReward(id))
+  if (b) runFilterResult(rewardFilterSearch(b, v))
 }
 
 function toggleFilter() {
@@ -856,29 +480,6 @@ function onFilterCellClick(cell: FilterCell) {
 }
 
 /* ---------------------------------------------------------------- selection & url */
-
-function selectionFromMapTarget(
-  mapId: number,
-  stageIdx: number | null,
-): { m1: number; m2: number; m3: number } | null {
-  const b = bundle.value
-  if (!b) return null
-  const cats = b.categories[props.mode] ?? []
-  for (let i = 0; i < cats.length; i++) {
-    const maps = categoryMaps(i, b, props.mode)
-    const j = maps.findIndex(m => m.id === mapId)
-    if (j < 0) continue
-    const stages = b.stagesByMap.get(mapId) ?? []
-    let k = 0
-    if (stageIdx !== null) {
-      const targetId = mapId * 1000 + stageIdx
-      k = stages.findIndex(s => s.id === targetId || s.id % 1000 === stageIdx)
-      if (k < 0) continue
-    }
-    return { m1: i, m2: j, m3: k }
-  }
-  return null
-}
 
 function applySelection(sel: { m1: number; m2: number; m3: number }) {
   m1.value = sel.m1
@@ -983,7 +584,7 @@ function setStar(n: number) {
 function openMapById(mapId: number) {
   const b = bundle.value
   if (!b) return
-  const sel = selectionFromMapTarget(mapId, null)
+  const sel = selectionFromMapTarget(b, props.mode, mapId, null)
   if (sel) {
     applySelection(sel)
   } else {
@@ -1001,7 +602,7 @@ function openStageById(stageId: number) {
   if (!b) return
   const mapId = Math.floor(stageId / 1000)
   const stageIdx = stageId % 1000
-  const sel = selectionFromMapTarget(mapId, stageIdx)
+  const sel = selectionFromMapTarget(b, props.mode, mapId, stageIdx)
   if (sel) {
     applySelection(sel)
   } else {

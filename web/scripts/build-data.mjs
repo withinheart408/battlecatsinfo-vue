@@ -124,7 +124,7 @@ for (const name of ['unit.mjs', 'search.mjs']) {
   fs.copyFileSync(path.join(templateDir, 'js', name), path.join(domainOut, name))
 }
 fs.copyFileSync(path.join(outDir, 'zh_conv_table.mjs'), path.join(domainOut, 'zh_conv_table.mjs'))
-for (const name of ['common.mjs', 'common.d.mts', 'unit.d.mts', 'search.d.mts']) {
+for (const name of ['common.mjs', 'common.d.mts', 'unit.d.mts', 'search.d.mts', 'zh_conv_table.d.mts']) {
   fs.copyFileSync(path.join(webDir, 'src', 'domain', name), path.join(domainOut, name))
 }
 

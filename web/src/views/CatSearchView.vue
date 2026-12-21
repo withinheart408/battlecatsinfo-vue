@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { config, numStr, numStrT, round } from '@/domain/generated/common.mjs'
-import { createCatQueryMatcher } from '@/lib/catSearch'
+import { createCatQueryMatcher, type CatQueryMatcher } from '@/lib/catSearch'
 import { useCatalogStore } from '@/stores/catalog'
 import { MAX_COMPARE, useCompareStore } from '@/stores/compare'
 import { usePrefsStore } from '@/stores/prefs'
@@ -129,20 +129,39 @@ const sortedField = computed(() => {
   return { key: s, dir: -1 }
 })
 
+function rankByRelevance(rows: CatRow[], matcher: CatQueryMatcher): CatRow[] {
+  // Keep an explicit table-column sort when the user picked one.
+  if (sortedField.value.key) return rows
+  return rows
+    .map((row, index) => ({
+      row,
+      index,
+      score: formSelect.value === 0
+        ? matcher.scoreForm(row.form)
+        : matcher.scoreCat(row.form.base, row.form),
+    }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map(item => item.row)
+}
+
 const filteredResults = computed<CatRow[]>(() => {
   const results = sortedResults.value
   const matcher = createCatQueryMatcher(query.value)
   if (!matcher) return results
 
   if (formSelect.value === 0) {
-    return results.filter(r => matcher.matchesForm(r.form))
+    return rankByRelevance(results.filter(r => matcher.matchesForm(r.form)), matcher)
   }
-  const cats = new Set<any>(results.map(r => r.form.base))
-  for (const cat of cats) {
-    if (!matcher.matchesCat(cat)) cats.delete(cat)
-  }
-  return results.filter(r => cats.has(r.form.base))
+  return rankByRelevance(results.filter(r => matcher.scoreCat(r.form.base, r.form) > 0), matcher)
 })
+
+function onQueryInput(value: string) {
+  query.value = value
+  if (page.value !== 1) {
+    page.value = 1
+    syncUrl()
+  }
+}
 
 const totalPages = computed(() => Math.max(1, Math.ceil(filteredResults.value.length / perPage.value)))
 
@@ -553,10 +572,11 @@ onBeforeUnmount(() => {
           <section class="panel controls">
             <div class="search-row">
               <CatSearchInput
-                v-model="query"
+                :model-value="query"
                 class="grow"
                 placeholder="搜尋名稱或 ID（支援簡體跨搜）"
                 aria-label="搜尋貓咪名稱或 ID"
+                @update:model-value="onQueryInput"
               />
               <NCheckbox
                 :checked="onlyFav"

@@ -9,7 +9,7 @@ import {
   displayRange,
   displaySpeed,
 } from '@/domain/generated/common.mjs'
-import { TextSearcher } from '@/domain/generated/search.mjs'
+import { searchCatList } from '@/lib/catSearch'
 import {
   ATK_KB_REVENGE,
   ATK_LD,
@@ -23,8 +23,9 @@ import { MAX_COMPARE, useCompareStore, type CompareEntry } from '@/stores/compar
 import { usePrefsStore } from '@/stores/prefs'
 import { legacyUrl } from '@/lib/legacy'
 import { optImage } from '@/lib/images'
-import { NAlert, NButton, NInput, NSelect, NSpin } from '@/ui'
+import { NAlert, NButton, NSelect, NSpin } from '@/ui'
 import type { SelectOption } from '@/ui'
+import CatSearchInput from '@/components/CatSearchInput.vue'
 
 const ADD_FORM_OPTIONS: SelectOption[] = [
   { label: '最高型態', value: 5 },
@@ -189,18 +190,8 @@ function initFromRoute() {
 }
 
 const addResults = computed(() => {
-  const key = query.value.trim().toLowerCase()
-  if (!key || !allCats.value) return []
-  const qid = /^\d+$/.test(key) ? parseInt(key, 10) : null
-  const searcher = new TextSearcher(key) as any
-  const out: any[] = []
-  for (const cat of allCats.value) {
-    if (cat.id === qid || cat.forms.some((form: any) => searcher.search(form))) {
-      out.push(cat)
-      if (out.length >= 8) break
-    }
-  }
-  return out
+  if (!query.value.trim() || !allCats.value) return []
+  return searchCatList(allCats.value, query.value, 8)
 })
 
 function showAddNotice(message: string) {
@@ -636,22 +627,13 @@ onMounted(async () => {
     <template v-else>
       <section class="panel add-panel">
         <div class="add-row">
-          <NInput
-            v-model:value="query"
+          <CatSearchInput
+            v-model="query"
             class="add-search"
-            clearable
             placeholder="搜尋貓咪名稱或 ID，例如：巴哈姆特 / 77"
             aria-label="搜尋要加入比較的貓咪"
-            @keydown.enter.prevent="addFirst"
-          >
-            <template #prefix>
-              <svg class="input-ico" viewBox="0 0 50 50" aria-hidden="true">
-                <path
-                  d="M 21 3 C 11.621094 3 4 10.621094 4 20 C 4 29.378906 11.621094 37 21 37 C 24.710938 37 28.140625 35.804688 30.9375 33.78125 L 44.09375 46.90625 L 46.90625 44.09375 L 33.90625 31.0625 C 36.460938 28.085938 38 24.222656 38 20 C 38 10.621094 30.378906 3 21 3 Z M 21 5 C 29.296875 5 36 11.703125 36 20 C 36 28.296875 29.296875 35 21 35 C 12.703125 35 6 28.296875 6 20 C 6 11.703125 12.703125 5 21 5 Z"
-                />
-              </svg>
-            </template>
-          </NInput>
+            @enter="addFirst"
+          />
           <label class="field-inline">
             <span>加入型態</span>
             <NSelect v-model:value="addForm" size="small" :options="ADD_FORM_OPTIONS" style="width: 122px" />
@@ -892,12 +874,6 @@ onMounted(async () => {
 .add-search {
   flex: 1 1 280px;
   min-width: 200px;
-}
-
-.input-ico {
-  width: 15px;
-  height: 15px;
-  fill: var(--text-dim);
 }
 
 .add-results-wrap {

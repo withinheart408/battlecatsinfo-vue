@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { config, numStr, numStrT, round } from '@/domain/generated/common.mjs'
-import { TextSearcher } from '@/domain/generated/search.mjs'
+import { createCatQueryMatcher } from '@/lib/catSearch'
 import { useCatalogStore } from '@/stores/catalog'
 import { MAX_COMPARE, useCompareStore } from '@/stores/compare'
 import { usePrefsStore } from '@/stores/prefs'
@@ -20,6 +20,7 @@ import {
 import { NAlert, NButton, NCheckbox, NInput, NInputNumber, NSelect, NSpin, NTag } from '@/ui'
 import type { SelectOption } from '@/ui'
 import ChipFilterGroup from '@/components/ChipFilterGroup.vue'
+import CatSearchInput from '@/components/CatSearchInput.vue'
 import PagerBar from '@/components/PagerBar.vue'
 
 const PER_PAGES = [10, 25, 50, 100, 9999]
@@ -129,19 +130,16 @@ const sortedField = computed(() => {
 })
 
 const filteredResults = computed<CatRow[]>(() => {
-  const key = query.value.toLowerCase().trim()
   const results = sortedResults.value
-  if (!key) return results
-  const qid = /^\d+$/.test(key) ? parseInt(key, 10) : null
-  const searcher = new TextSearcher(key) as any
+  const matcher = createCatQueryMatcher(query.value)
+  if (!matcher) return results
 
   if (formSelect.value === 0) {
-    return results.filter(r => r.form.id === qid || searcher.search(r.form))
+    return results.filter(r => matcher.matchesForm(r.form))
   }
   const cats = new Set<any>(results.map(r => r.form.base))
   for (const cat of cats) {
-    const hit = cat.id === qid || cat.forms.some((f: any) => searcher.search(f))
-    if (!hit) cats.delete(cat)
+    if (!matcher.matchesCat(cat)) cats.delete(cat)
   }
   return results.filter(r => cats.has(r.form.base))
 })
@@ -554,21 +552,12 @@ onBeforeUnmount(() => {
         <aside class="search-side">
           <section class="panel controls">
             <div class="search-row">
-              <NInput
-                v-model:value="query"
+              <CatSearchInput
+                v-model="query"
                 class="grow"
-                clearable
                 placeholder="搜尋名稱或 ID（支援簡體跨搜）"
                 aria-label="搜尋貓咪名稱或 ID"
-              >
-                <template #prefix>
-                  <svg class="input-ico" viewBox="0 0 50 50" aria-hidden="true">
-                    <path
-                      d="M 21 3 C 11.621094 3 4 10.621094 4 20 C 4 29.378906 11.621094 37 21 37 C 24.710938 37 28.140625 35.804688 30.9375 33.78125 L 44.09375 46.90625 L 46.90625 44.09375 L 33.90625 31.0625 C 36.460938 28.085938 38 24.222656 38 20 C 38 10.621094 30.378906 3 21 3 Z M 21 5 C 29.296875 5 36 11.703125 36 20 C 36 28.296875 29.296875 35 21 35 C 12.703125 35 6 28.296875 6 20 C 6 11.703125 12.703125 5 21 5 Z"
-                    />
-                  </svg>
-                </template>
-              </NInput>
+              />
               <NCheckbox
                 :checked="onlyFav"
                 @update:checked="(v: boolean) => { onlyFav = v; onOptionsChange() }"
@@ -842,12 +831,6 @@ onBeforeUnmount(() => {
 .grow {
   flex: 1 1 260px;
   min-width: 220px;
-}
-
-.input-ico {
-  width: 15px;
-  height: 15px;
-  fill: var(--text-dim);
 }
 
 .code :deep(.n-input__input-el),

@@ -528,6 +528,7 @@
 
   function isSearchInput(el) {
     if (!el || !el.matches || !el.matches('input')) return false
+    if (el.closest('.cat-search-input')) return true
     if (el.closest('.search-page .search-row')) return true
     if (el.closest('.ls-modal')) return true
     var dialog = el.closest('[role="dialog"], .n-modal, .n-drawer')
@@ -542,7 +543,7 @@
   // value and dispatching input makes its computed list re-evaluate once the
   // dictionary has arrived or the toggle changed.
   function refreshVueSearch() {
-    var inputs = document.querySelectorAll('.search-page .search-row input, .ls-modal input')
+    var inputs = document.querySelectorAll('.cat-search-input input, .search-page .search-row input, .ls-modal input')
     var proto = window.HTMLInputElement && HTMLInputElement.prototype
     var desc = proto && Object.getOwnPropertyDescriptor(proto, 'value')
     for (var i = 0; i < inputs.length; i++) {

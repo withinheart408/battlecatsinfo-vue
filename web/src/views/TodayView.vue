@@ -193,7 +193,7 @@ onBeforeUnmount(() => {
         </div>
         <p class="hero-sub">
           {{ calendar.year }} 年 ·
-          <template v-if="isToday">現在 {{ clockLabel }}（每分鐘自動更新）</template>
+          <template v-if="isToday">現在 {{ clockLabel }}（每 20 秒自動更新）</template>
           <template v-else>查看當日活動；按「回到今天」可恢復即時狀態</template>
         </p>
         <div class="highlights" aria-label="今日重點">
@@ -298,7 +298,7 @@ onBeforeUnmount(() => {
             </div>
             <p v-if="entry.event.detail" class="event-detail">{{ entry.event.detail }}</p>
             <div v-if="hasMeta(entry.event)" class="event-meta">
-              <span v-if="entry.event.reward" class="reward">
+              <span v-if="entry.event.reward && !entry.event.rewardIcon" class="reward">
                 獎勵：
                 <RouterLink
                   v-if="entry.event.rewardUnit"
@@ -310,8 +310,14 @@ onBeforeUnmount(() => {
                 <template v-else>{{ entry.event.reward }}</template>
               </span>
               <span v-if="entry.event.rewardIcon" class="reward-icon">
-                <img :src="optImage(entry.event.rewardIcon)" alt="" width="24" height="24" loading="lazy" />
-                <span>貓薄荷圖示</span>
+                <img
+                  :src="optImage(entry.event.rewardIcon)"
+                  :alt="entry.event.reward ?? ''"
+                  width="24"
+                  height="24"
+                  loading="lazy"
+                />
+                <span v-if="entry.event.reward">獎勵：{{ entry.event.reward }}</span>
               </span>
               <RouterLink
                 v-for="link in entry.event.related"

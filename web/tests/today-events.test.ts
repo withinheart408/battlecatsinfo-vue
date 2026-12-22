@@ -82,6 +82,9 @@ describe('buildTodayCalendar', () => {
     expect(titles(calendar.timed)).toContain('游擊星期二關卡')
     expect(titles(calendar.timed)).toContain('逆襲的河馬將')
     expect(titles(calendar.timed).filter(title => title === '游擊星期二關卡')).toHaveLength(3)
+    const mint = calendar.timed.find(event => event.title === '貓薄荷關卡：古代貓薄荷')
+    expect(mint?.reward).toBe('古代貓薄荷')
+    expect(mint?.rewardIcon).toBe('/img/r/161.png')
 
     expect(titles(calendar.seasonal)).toEqual(
       expect.arrayContaining(['熱血！滾大球比賽', '第一晚 辛勞的聖誕貓咪']),

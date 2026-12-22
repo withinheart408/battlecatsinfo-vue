@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { NButton } from '@/ui'
 import { usePrefsStore } from '@/stores/prefs'
 import { legacyUrl } from '@/lib/legacy'
+import { TOP_TABS, topTabIndexByRouteName } from '@/lib/topTabs'
 
 // Loaded on demand: the search index + dialog code is the heaviest chunk and
 // should never block first paint.
@@ -44,6 +45,7 @@ onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 const isActiveSection = (prefix: string) => route.path.startsWith(prefix)
+const activeTabIndex = computed(() => topTabIndexByRouteName(route.name))
 </script>
 
 <template>
@@ -55,17 +57,15 @@ const isActiveSection = (prefix: string) => route.path.startsWith(prefix)
       </RouterLink>
 
       <nav class="topnav-links" aria-label="主導覽">
-        <RouterLink to="/" exact-active-class="active" class="topnav-link">主頁</RouterLink>
-        <RouterLink to="/cats" :class="['topnav-link', { active: isActiveSection('/cats') }]">貓咪</RouterLink>
-        <RouterLink to="/compare" :class="['topnav-link', { active: isActiveSection('/compare') }]">比較</RouterLink>
-        <RouterLink to="/enemies" :class="['topnav-link', { active: isActiveSection('/enemies') }]">敵人</RouterLink>
-        <RouterLink to="/stage" :class="['topnav-link', { active: isActiveSection('/stage') }]">關卡</RouterLink>
-        <RouterLink to="/today" :class="['topnav-link', { active: isActiveSection('/today') }]">日曆</RouterLink>
-        <RouterLink to="/gachas" :class="['topnav-link', { active: isActiveSection('/gachas') }]">轉蛋</RouterLink>
-        <RouterLink to="/collabs" :class="['topnav-link', { active: isActiveSection('/collabs') }]">合作</RouterLink>
-        <RouterLink to="/combos" :class="['topnav-link', { active: isActiveSection('/combos') }]">聯組</RouterLink>
-        <RouterLink to="/translator" :class="['topnav-link', { active: isActiveSection('/translator') }]">
-          翻譯
+        <RouterLink
+          v-for="(tab, i) in TOP_TABS"
+          :key="tab.to"
+          :to="tab.to"
+          class="topnav-link"
+          :class="{ active: i === activeTabIndex }"
+          :aria-current="i === activeTabIndex ? 'page' : undefined"
+        >
+          {{ tab.label }}
         </RouterLink>
         <a v-for="item in legacyNav" :key="item.label" :href="item.href" class="topnav-link legacy-link">
           {{ item.label }}

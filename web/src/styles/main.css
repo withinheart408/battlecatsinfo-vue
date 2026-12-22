@@ -157,6 +157,48 @@ textarea {
 .page {
   flex: 1 0 auto;
   padding: 1.75rem 0 3.5rem;
+  overflow-x: clip;
+}
+
+.page-next-enter-active,
+.page-next-leave-active,
+.page-prev-enter-active,
+.page-prev-leave-active {
+  transition: transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.24s ease;
+}
+
+.page-next-leave-active,
+.page-prev-leave-active {
+  transition-duration: 0.14s;
+}
+
+.page-next-enter-from {
+  opacity: 0;
+  transform: translateX(36px);
+}
+
+.page-next-leave-to {
+  opacity: 0;
+  transform: translateX(-26px);
+}
+
+.page-prev-enter-from {
+  opacity: 0;
+  transform: translateX(-36px);
+}
+
+.page-prev-leave-to {
+  opacity: 0;
+  transform: translateX(26px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-next-enter-active,
+  .page-next-leave-active,
+  .page-prev-enter-active,
+  .page-prev-leave-active {
+    transition: none;
+  }
 }
 
 .page-header {

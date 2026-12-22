@@ -23,7 +23,7 @@ web/
 │  ├─ components/           顶栏、底栏、筛选芯片组、分页条、即时搜索框，以及 detail/ 详情页表格与能力组件
 │  ├─ domain/               旧站数据层适配：common.mjs（fetch 版 shim）+ 生成的 unit/search
 │  ├─ generated/            旧站 parser.js 与 options.json（生成物，git 忽略）
-│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts / stageDetail.ts / stageSearch.ts）、比较指标（compareMetrics.ts）、猫咪列表过滤（catListFilter.ts）、猫咪详情（catDetail.ts）、敌人详情（enemyDetail.ts）、今日活动日历数据规则（todayEvents.ts）、转蛋活动倒计时（gachaSchedule.ts）、数据校验（data-schemas.ts）、即时搜索（liveSearch.ts）、优化图片 URL（images.ts）
+│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts / stageDetail.ts / stageSearch.ts）、比较指标（compareMetrics.ts）、猫咪列表过滤（catListFilter.ts）、猫咪详情（catDetail.ts）、敌人详情（enemyDetail.ts）、今日活动日历数据规则（todayEvents.ts）、转蛋活动倒计时（gachaSchedule.ts）、顶部导航滑动映射（topTabs.ts）、数据校验（data-schemas.ts）、即时搜索（liveSearch.ts）、优化图片 URL（images.ts）
 │  ├─ stores/               catalog（数据）、prefs（主题/语言/收藏/宝物等偏好）
 │  ├─ router/               路由表
 │  ├─ ui/                   Naive UI 具名导出与明暗主题 themeOverrides
@@ -63,6 +63,13 @@ web/
 ### 今日活動日曆資料規則
 
 `src/lib/todayEvents.ts` 以純函式把舊站 `template/html/schedule.html` 的固定日程規則結構化（月份關卡、寶物嘉年華與水曜貓咪日、道具／貓薄荷關卡時段、漩渦／雙渦、極難／超極難／大降臨、狂亂與狂亂祭、小小貓／EX／洗腦貓開眼、大亂鬥、貓咪券與經驗值關卡，以及約略的季節活動）；`views/TodayView.vue` 只負責呈現。不定期活動（貓咪塔、超生命體強襲、降臨祭、合作等）不在規則內，需從「舊版網站」查看完整關卡表。上游若更新 `template/html/schedule.html`，需同步核對 `todayEvents.ts` 並補測 `tests/today-events.test.ts`。
+
+### 顶部导航滑动与页面过渡
+
+- `src/lib/topTabs.ts` 定义顶栏顺序（主頁、貓咪、比較、敵人、關卡、日曆、轉蛋、合作、聯組、翻譯）及每个 tab 包含的路由（含详情页），`components/TopNav.vue` 据此渲染与高亮。
+- `App.vue` 在内容区监听水平触摸滑动：左滑切到下一个 tab、右滑切到上一个 tab；到边界或不在顶栏页面（如详情、设置）不响应。起始方向锁定为垂直时不拦截页面滚动；输入框、下拉框、滑块、Naive 选项卡与可横向滚动的容器内不触发切换，避免和表格横滑冲突。
+- 切换时采用 `page-next` / `page-prev` 方向过渡（约 0.24s 进入、0.14s 离开），点击顶栏也按 tab 升降序播同方向过渡；`prefers-reduced-motion` 下关闭动画。
+- 注：`/gachas` 的分类选项卡不做左右滑动切换，避免与整页切换手势冲突；改用点击或键盘切换。
 
 ### 轉蛋活動倒數資料規則
 

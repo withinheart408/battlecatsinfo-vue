@@ -121,6 +121,82 @@ test('today calendar renders schedule sections and navigates dates / versions', 
   await expect(todayButton).toBeDisabled()
 })
 
+test('top tabs switch by horizontal touch swipe with a page slide transition', async ({ browser }) => {
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const page = await context.newPage()
+  const client = await context.newCDPSession(page)
+
+  async function touchSwipe(x1: number, y1: number, x2: number, y2: number) {
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: x1, y: y1 }],
+    })
+    for (let i = 1; i <= 8; i++) {
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: x1 + ((x2 - x1) * i) / 8, y: y1 + ((y2 - y1) * i) / 8 }],
+      })
+    }
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+
+  try {
+    await page.goto('http://127.0.0.1:5190/')
+    const activeTab = page.locator('.topnav-link.active')
+    await expect(activeTab).toHaveText('主頁')
+    await page.evaluate(() => {
+      const seen: string[] = []
+      ;(window as unknown as { __pageTransitionClasses?: string[] }).__pageTransitionClasses = seen
+      const observer = new MutationObserver(() => {
+        document
+          .querySelectorAll(
+            '.page-next-enter-active, .page-next-leave-active, .page-prev-enter-active, .page-prev-leave-active',
+          )
+          .forEach(el => {
+            el.classList.forEach(name => {
+              if (name.startsWith('page-') && !seen.includes(name)) seen.push(name)
+            })
+          })
+      })
+      observer.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['class'],
+      })
+    })
+
+    await touchSwipe(340, 420, 50, 420)
+    await expect(activeTab).toHaveText('貓咪')
+    await expect(page).toHaveURL(/\/cats$/)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { __pageTransitionClasses?: string[] }).__pageTransitionClasses ?? [],
+        ),
+      )
+      .toContain('page-next-enter-active')
+
+    await touchSwipe(50, 420, 340, 420)
+    await expect(activeTab).toHaveText('主頁')
+    await expect(page).toHaveURL(/\/$/)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { __pageTransitionClasses?: string[] }).__pageTransitionClasses ?? [],
+        ),
+      )
+      .toContain('page-prev-enter-active')
+  } finally {
+    await context.close()
+  }
+})
+
 test('gacha list and detail show active countdown and schedule range', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-22T13:00:00Z') })
   await page.goto('/gachas')

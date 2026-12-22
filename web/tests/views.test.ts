@@ -102,8 +102,37 @@ describe('views smoke', () => {
     ])
   })
 
+  it('today: renders the daily calendar and exposes version / date navigation', async () => {
+    const { wrapper } = await mountAt('/today')
+    const text = wrapper.text()
+    expect(text).toContain('TODAY\'S SCHEDULE')
+    expect(text).toContain('限時時段')
+    expect(text).toContain('全天開放')
+    expect(wrapper.findAll('.day-card').length).toBeGreaterThan(0)
+    expect(wrapper.text()).toContain('月份關卡')
+    const versionButtons = wrapper.findAll('.version-switch button')
+    expect(versionButtons.map(button => button.text())).toEqual(['繁中版', '日文版'])
+    expect(versionButtons[0].classes()).toContain('active')
+    await versionButtons[1].trigger('click')
+    expect(versionButtons[1].classes()).toContain('active')
+    const todayButton = wrapper.findAll('button').find(button => button.text().includes('回到今天'))!
+    expect(todayButton.attributes('disabled')).toBeDefined()
+
+    const prevButton = wrapper.find('button[aria-label="前一天"]')
+    await prevButton.trigger('click')
+    expect(todayButton.attributes('disabled')).toBeUndefined()
+    await todayButton.trigger('click')
+    expect(todayButton.attributes('disabled')).toBeDefined()
+  })
+
+  it('today: legacy /today.html alias resolves to the same view', async () => {
+    const { wrapper, router } = await mountAt('/today.html')
+    expect(wrapper.text()).toContain('今日活動日曆')
+    expect(router.currentRoute.value.name).toBe('today')
+  })
+
   it('images: local image tags all point at /img-opt/v2', async () => {
-    for (const path of ['/cats?form=5', '/enemies', '/gachas/Ancient_Eggs', '/collabs/Gudetama', '/stage?s=0-0-0', '/compare?forms=0-0,1-2']) {
+    for (const path of ['/cats?form=5', '/enemies', '/gachas/Ancient_Eggs', '/collabs/Gudetama', '/stage?s=0-0-0', '/compare?forms=0-0,1-2', '/today']) {
       const { wrapper } = await mountAt(path)
       const srcs = wrapper.findAll('img').map(i => i.attributes('src') ?? '')
       expect(srcs.filter(s => s.startsWith('/img/')), path).toEqual([])

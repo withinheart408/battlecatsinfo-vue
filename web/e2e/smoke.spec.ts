@@ -74,3 +74,25 @@ test('mobile overlay boots from the main bundle and serves home instant search',
   await expect(panel).toBeVisible()
   await expect(panel).toContainText('神燈貓')
 })
+
+test('today calendar renders schedule sections and navigates dates / versions', async ({ page }) => {
+  await page.goto('/today')
+  await expect(page.locator('.today-hero')).toContainText('今日活動日曆')
+  await expect(page.locator('.date-line h1')).toContainText('月')
+  await expect(page.locator('.timeline-section')).toContainText('限時時段')
+  await expect(page.locator('.all-day-section .day-card').first()).toBeVisible()
+
+  const tw = page.getByRole('button', { name: '繁中版' })
+  const jp = page.getByRole('button', { name: '日文版' })
+  await expect(tw).toHaveAttribute('aria-pressed', 'true')
+  await jp.click()
+  await expect(jp).toHaveAttribute('aria-pressed', 'true')
+  await expect(tw).toHaveAttribute('aria-pressed', 'false')
+
+  const todayButton = page.getByRole('button', { name: '回到今天' })
+  await expect(todayButton).toBeDisabled()
+  await page.getByRole('button', { name: '前一天' }).click()
+  await expect(todayButton).toBeEnabled()
+  await todayButton.click()
+  await expect(todayButton).toBeDisabled()
+})

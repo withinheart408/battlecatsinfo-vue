@@ -24,6 +24,7 @@ const cards: HomeCard[] = [
   { label: '敵人搜尋', desc: '篩選、排序全部敵人', to: '/enemies', img: '/img/i/o/enemy.png', accent: '#c05621' },
   { label: '轉蛋一覽', desc: '各轉蛋池機率與內容', to: '/gachas', img: '/img/i/o/gacha.png', accent: '#6b46c1' },
   { label: '關卡資訊', desc: '關卡敵人、掉寶與獎勵', to: '/stage', img: '/img/i/o/stageUL.png', accent: '#2b6cb0' },
+  { label: '今日活動日曆', desc: '今天開放的關卡、降臨與限時時段', to: '/today', emoji: '📅', accent: '#0d8c87' },
   { label: '關卡表', desc: '各章節關卡一覽表', legacy: '/schedule.html', emoji: '🗓️', accent: '#2b6cb0' },
   { label: '月間任務搜索工具', desc: '依敵人尋找可刷的關卡', legacy: '/enemy_stage_search.html', emoji: '🔎', accent: '#2b6cb0' },
   { label: '關卡資訊（官方分類）', desc: '官方章節分類檢視', to: '/stage/official', emoji: '🗺️', accent: '#2b6cb0' },

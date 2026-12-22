@@ -16,7 +16,6 @@ const searchOpen = ref(false)
 
 // Plain anchors (zero JS): the legacy static site stays one click away.
 const legacyNav = [
-  { label: '日程', href: legacyUrl('/schedule.html') },
   { label: '月間任務', href: legacyUrl('/enemy_stage_search.html') },
   { label: '舊版網站', href: legacyUrl('/index.html') },
 ]
@@ -61,6 +60,7 @@ const isActiveSection = (prefix: string) => route.path.startsWith(prefix)
         <RouterLink to="/compare" :class="['topnav-link', { active: isActiveSection('/compare') }]">比較</RouterLink>
         <RouterLink to="/enemies" :class="['topnav-link', { active: isActiveSection('/enemies') }]">敵人</RouterLink>
         <RouterLink to="/stage" :class="['topnav-link', { active: isActiveSection('/stage') }]">關卡</RouterLink>
+        <RouterLink to="/today" :class="['topnav-link', { active: isActiveSection('/today') }]">日曆</RouterLink>
         <RouterLink to="/gachas" :class="['topnav-link', { active: isActiveSection('/gachas') }]">轉蛋</RouterLink>
         <RouterLink to="/collabs" :class="['topnav-link', { active: isActiveSection('/collabs') }]">合作</RouterLink>
         <RouterLink to="/combos" :class="['topnav-link', { active: isActiveSection('/combos') }]">聯組</RouterLink>

@@ -32,6 +32,13 @@ export const routes: RouteRecordRaw[] = [
       meta: { title: '敵人搜尋' },
     },
     {
+      path: '/today',
+      alias: ['/today.html'],
+      name: 'today',
+      component: () => import('@/views/TodayView.vue'),
+      meta: { title: '今日活動日曆' },
+    },
+    {
       path: '/unit',
       alias: ['/unit.html'],
       name: 'cat-detail',

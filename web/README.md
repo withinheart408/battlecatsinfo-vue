@@ -23,7 +23,7 @@ web/
 │  ├─ components/           顶栏、底栏、筛选芯片组、分页条、即时搜索框，以及 detail/ 详情页表格与能力组件
 │  ├─ domain/               旧站数据层适配：common.mjs（fetch 版 shim）+ 生成的 unit/search
 │  ├─ generated/            旧站 parser.js 与 options.json（生成物，git 忽略）
-│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts / stageDetail.ts / stageSearch.ts）、比较指标（compareMetrics.ts）、猫咪列表过滤（catListFilter.ts）、猫咪详情（catDetail.ts）、敌人详情（enemyDetail.ts）、数据校验（data-schemas.ts）、即时搜索（liveSearch.ts）、优化图片 URL（images.ts）
+│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts / stageDetail.ts / stageSearch.ts）、比较指标（compareMetrics.ts）、猫咪列表过滤（catListFilter.ts）、猫咪详情（catDetail.ts）、敌人详情（enemyDetail.ts）、今日活动日历数据规则（todayEvents.ts）、数据校验（data-schemas.ts）、即时搜索（liveSearch.ts）、优化图片 URL（images.ts）
 │  ├─ stores/               catalog（数据）、prefs（主题/语言/收藏/宝物等偏好）
 │  ├─ router/               路由表
 │  ├─ ui/                   Naive UI 具名导出与明暗主题 themeOverrides
@@ -38,6 +38,7 @@ web/
 | `/` | 首頁（功能總覽） |
 | `/cats`（别名 `/search`、`/search.html`） | 貓咪搜尋：名稱/ID 跨簡繁搜尋、稀有度/敵人屬性/攻擊類型/能力篩選、自動與手動篩選式、排序、分頁、收藏 |
 | `/enemies`（别名 `/esearch`、`/esearch.html`） | 敵人搜尋：屬性/種類/攻擊類型/能力篩選、排序、分頁 |
+| `/today`（别名 `/today.html`） | 今日活動日曆：依日期/星期/時間匯總當天開放的常駐、降臨、限時活動；支援前後日切換、繁中版/日文版規則、即時進行中狀態與進度，連到關卡/貓咪詳細 |
 | `/unit`（别名 `/unit.html`） | 貓咪詳細：詳細/簡易雙佈局、五級數值表、形態描述與進化素材、本能/超本能 NP 消耗互動表、其他加成、本能玉、聯組、經驗值與成長圖表、ImgCut 彈窗 |
 | `/enemy`（别名 `/enemy.html`） | 敵人詳細：倍率即時計算、屬性/能力（含連續攻擊、惡魔盾等互動切換）、出現關卡分組彈窗與外部工具 |
 | `/translator`（别名 `/translator.html`） | 翻譯工具（繁中/簡中/日文對照，含貓咪、敵人、關卡、道具、獎章等詞條） |
@@ -51,13 +52,17 @@ web/
 | `/stage/custom`（别名 `/stage3.html`） | 關卡資訊（特製分類視圖，共用 `StageView`） |
 | `/settings`（别名 `/settings.html`） | 設定：一般、備份、快取、我的最愛、寶物 |
 
-尚未迁移的页面（關卡表、月間任務、日程、獎章、排獎勵、ImgCut、圖鑑、動畫、DPS 圖表等）
+尚未迁移的页面（完整關卡表 `schedule.html`、月間任務、獎章、排獎勵、ImgCut、圖鑑、動畫、DPS 圖表等）
 通过 `src/lib/legacy.ts` 生成旧站链接：
 
 - 生产环境默认：Vue 站与旧站同主机、旧站端口 `11080`（当前端口 `11081` 时自动指向同主机 `:11080`）
 - 可用 `VITE_LEGACY_ORIGIN` 在构建时覆盖
 - 直接访问未迁移的 `.html` 路径会由 404 视图在挂载后跳转到对应的旧站页面
-- 顶栏入口：主頁、貓咪、敵人、關卡（Vue）、轉蛋、合作、聯組、翻譯，以及保留的舊站「日程、月間任務、舊版網站（`/index.html`）」；首页功能总览保留「關卡表」「月間任務搜索工具」與「舊版網站首頁」等舊站卡片，底栏保留「舊版網站」链接
+- 顶栏入口：主頁、貓咪、比較、敵人、關卡、日曆（Vue `/today`）、轉蛋、合作、聯組、翻譯，以及保留的舊站「月間任務、舊版網站（`/index.html`）」；首页功能总览新增「今日活動日曆」卡片，底栏保留「舊版網站」链接。旧站链接会被 `overlay/mobile-enhance.js` 隐藏（只保留明确的「舊版網站」入口），因此今日日历页尾不再直接挂 `schedule.html` 链接。
+
+### 今日活動日曆資料規則
+
+`src/lib/todayEvents.ts` 以純函式把舊站 `template/html/schedule.html` 的固定日程規則結構化（月份關卡、寶物嘉年華與水曜貓咪日、道具／貓薄荷關卡時段、漩渦／雙渦、極難／超極難／大降臨、狂亂與狂亂祭、小小貓／EX／洗腦貓開眼、大亂鬥、貓咪券與經驗值關卡，以及約略的季節活動）；`views/TodayView.vue` 只負責呈現。不定期活動（貓咪塔、超生命體強襲、降臨祭、合作等）不在規則內，需從「舊版網站」查看完整關卡表。上游若更新 `template/html/schedule.html`，需同步核對 `todayEvents.ts` 並補測 `tests/today-events.test.ts`。
 
 ## 开发与构建
 

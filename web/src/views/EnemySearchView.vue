@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { numStr, numStrT, round } from '@/domain/generated/common.mjs'
 import { TextSearcher } from '@/domain/generated/search.mjs'
@@ -76,10 +76,9 @@ const filterMode = ref<'auto' | 'manual'>('auto')
 const filterError = ref('')
 const filtersOpen = ref(true)
 const isDesktop = useMediaQuery('(min-width: 1024px)')
-const advancedOpen = ref(!isDesktop.value)
-watch(isDesktop, desktop => {
-  advancedOpen.value = !desktop
-})
+// Keep the expression/sort panel folded by default on phones and desktop;
+// it is an advanced tool and should not push the results down.
+const advancedOpen = ref(false)
 
 const sortedResults = shallowRef<EnemyRow[]>([])
 

@@ -53,6 +53,18 @@ test('enemy detail: multiplier updates stats and appearances modal lists stages'
   await expect(page.locator('.appears-list')).toContainText('壞蛋的密林')
 })
 
+test('search advanced expression panel starts collapsed on mobile and expands on demand', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/cats?q=qs')
+  const catAdvanced = page.locator('.advanced-panel')
+  await expect(catAdvanced).not.toHaveAttribute('open', '')
+  await catAdvanced.locator('summary').click()
+  await expect(catAdvanced).toHaveAttribute('open', '')
+
+  await page.goto('/enemies')
+  await expect(page.locator('.advanced-panel')).not.toHaveAttribute('open', '')
+})
+
 test('mobile overlay boots from the main bundle and serves home instant search', async ({ page }) => {
   await page.goto('/')
   const form = page.locator('.hero-search.bc-home-search')

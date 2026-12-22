@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { config, numStr, numStrT, round } from '@/domain/generated/common.mjs'
 import { createCatQueryMatcher } from '@/lib/catSearch'
@@ -91,10 +91,10 @@ const filterMode = ref<'auto' | 'manual'>('auto')
 const filterError = ref('')
 const filtersOpen = ref(true)
 const isDesktop = useMediaQuery('(min-width: 1024px)')
-const advancedOpen = ref(!isDesktop.value)
-watch(isDesktop, desktop => {
-  advancedOpen.value = !desktop
-})
+// The expression/ sort panel is rarely used; keep it folded on every viewport
+// so it does not push results far down on phones. The "手動中" tag in the
+// summary still surfaces manual mode at a glance.
+const advancedOpen = ref(false)
 
 const sortedResults = shallowRef<CatRow[]>([])
 

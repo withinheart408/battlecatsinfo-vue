@@ -35,9 +35,114 @@ const catalog = useCatalogStore()
 const loading = ref(true)
 const loadError = ref('')
 const tab = ref<TabKey>('all')
+const slideDir = ref<'next' | 'prev'>('next')
+const dragX = ref(0)
+const dragging = ref(false)
 const keyword = ref('')
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
+
+const tabIndex = computed(() => {
+  const i = TABS.findIndex(t => t.key === tab.value)
+  return i < 0 ? 0 : i
+})
+
+function switchTab(next: TabKey) {
+  const from = TABS.findIndex(t => t.key === tab.value)
+  const to = TABS.findIndex(t => t.key === next)
+  if (to < 0 || to === from) return
+  slideDir.value = to > from ? 'next' : 'prev'
+  tab.value = next
+}
+
+function stepTab(delta: number) {
+  const target = TABS[tabIndex.value + delta]
+  if (target) switchTab(target.key)
+}
+
+interface SwipeStart {
+  id: number
+  x: number
+  y: number
+  time: number
+}
+
+const SWIPE_THRESHOLD = 48
+const SWIPE_MAX_DRAG = 96
+let swipe: SwipeStart | null = null
+let swipeLocked = false
+let swallowClick = false
+let swallowTimer: ReturnType<typeof setTimeout> | undefined
+
+function resetSwipe() {
+  swipe = null
+  swipeLocked = false
+  dragX.value = 0
+  dragging.value = false
+}
+
+function onPointerDown(e: PointerEvent) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return
+  if (swipe || (e.target instanceof Element && e.target.closest('input, textarea, select'))) return
+  swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, time: performance.now() }
+  swipeLocked = false
+  dragX.value = 0
+  dragging.value = false
+}
+
+function onPointerMove(e: PointerEvent) {
+  if (!swipe || swipe.id !== e.pointerId) return
+  const dx = e.clientX - swipe.x
+  const dy = e.clientY - swipe.y
+  if (!swipeLocked) {
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+      resetSwipe()
+      return
+    }
+    if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return
+    swipeLocked = true
+    dragging.value = true
+    try {
+      ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    } catch {
+      // Synthetic events in tests may not have an active pointer to capture.
+    }
+  }
+  if (e.pointerType === 'mouse') e.preventDefault()
+  const atStart = tabIndex.value === 0 && dx > 0
+  const atEnd = tabIndex.value === TABS.length - 1 && dx < 0
+  const damp = atStart || atEnd ? 0.22 : 0.55
+  dragX.value = Math.max(-SWIPE_MAX_DRAG, Math.min(SWIPE_MAX_DRAG, dx * damp))
+}
+
+function finishSwipe(e: PointerEvent, cancelled: boolean) {
+  if (!swipe || swipe.id !== e.pointerId) return
+  const dx = e.clientX - swipe.x
+  const elapsed = Math.max(1, performance.now() - swipe.time)
+  const velocity = dx / elapsed
+  const wasLocked = swipeLocked
+  resetSwipe()
+  if (cancelled || !wasLocked) return
+  const shouldSwitch = Math.abs(dx) > SWIPE_THRESHOLD || (Math.abs(velocity) > 0.45 && Math.abs(dx) > 24)
+  if (!shouldSwitch) return
+  swallowClick = true
+  if (swallowTimer) clearTimeout(swallowTimer)
+  swallowTimer = setTimeout(() => {
+    swallowClick = false
+  }, 150)
+  stepTab(dx < 0 ? 1 : -1)
+}
+
+function onPointerCancel(e: PointerEvent) {
+  finishSwipe(e, true)
+}
+
+function onSwipeClickCapture(e: MouseEvent) {
+  if (!swallowClick) return
+  e.preventDefault()
+  e.stopPropagation()
+  swallowClick = false
+}
 
 const items = computed<GachaIndexItem[]>(() => catalog.gachas ?? [])
 const cards = computed(() =>
@@ -95,6 +200,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   if (timer) clearInterval(timer)
+  if (swallowTimer) clearTimeout(swallowTimer)
 })
 </script>
 
@@ -119,7 +225,7 @@ onBeforeUnmount(() => {
           type="line"
           size="small"
           class="gacha-tabs"
-          @update:value="(v: string | number) => (tab = v as TabKey)"
+          @update:value="(v: string | number) => switchTab(v as TabKey)"
         >
           <NTabPane
             v-for="t in TABS"
@@ -137,42 +243,56 @@ onBeforeUnmount(() => {
         />
       </section>
 
-      <div v-if="filtered.length === 0" class="panel empty-box">
-        <NEmpty description="沒有符合條件的轉蛋。" />
-      </div>
+      <div
+        class="tab-swipe-area"
+        :class="{ 'is-dragging': dragging }"
+        :style="dragX ? { transform: `translateX(${dragX}px)` } : undefined"
+        @pointerdown="onPointerDown"
+        @pointermove="onPointerMove"
+        @pointerup="finishSwipe($event, false)"
+        @pointercancel="onPointerCancel"
+        @click.capture="onSwipeClickCapture"
+        @dragstart.prevent
+      >
+        <Transition :name="`tab-${slideDir}`" mode="out-in">
+          <div v-if="filtered.length === 0" key="empty" class="panel empty-box">
+            <NEmpty description="沒有符合條件的轉蛋。" />
+          </div>
 
-      <div v-else class="gacha-grid">
-        <RouterLink
-          v-for="(entry, i) in filtered"
-          :key="`${entry.item.slug}-${i}`"
-          :to="{ name: 'gacha-detail', params: { slug: entry.item.slug } }"
-          class="gacha-card panel"
-        >
-          <div class="gacha-thumb">
-            <img :src="optImage(entry.item.img)" :alt="entry.item.name" loading="lazy" />
-          </div>
-          <div class="gacha-meta">
-            <strong class="gacha-name">{{ entry.item.name }}</strong>
-            <span v-if="entry.item.jp_name && entry.item.jp_name !== entry.item.name" class="gacha-sub">{{ entry.item.jp_name }}</span>
-            <span v-if="entry.item.en_name && entry.item.en_name !== entry.item.name && entry.item.en_name !== entry.item.jp_name" class="gacha-sub">{{ entry.item.en_name }}</span>
-            <span class="gacha-tags">
-              <NTag size="tiny" :bordered="false">{{ typeLabel(entry.item.type) }}</NTag>
-              <NTag v-if="entry.item.collab" size="tiny" type="primary" :bordered="false">合作</NTag>
-            </span>
-            <span
-              v-if="entry.schedule && entry.schedule.status !== 'ended'"
-              class="gacha-countdown-chip"
-              :class="`is-${entry.schedule.status}`"
+          <div v-else :key="tab" class="gacha-grid">
+            <RouterLink
+              v-for="(entry, i) in filtered"
+              :key="`${entry.item.slug}-${i}`"
+              :to="{ name: 'gacha-detail', params: { slug: entry.item.slug } }"
+              class="gacha-card panel"
             >
-              <template v-if="entry.schedule.status === 'active'">
-                活動倒數 {{ formatGachaCountdown(entry.schedule.end - now) }}
-              </template>
-              <template v-else>
-                {{ formatGachaCountdown(entry.schedule.start - now) }} 後開始
-              </template>
-            </span>
+              <div class="gacha-thumb">
+                <img :src="optImage(entry.item.img)" :alt="entry.item.name" loading="lazy" draggable="false" />
+              </div>
+              <div class="gacha-meta">
+                <strong class="gacha-name">{{ entry.item.name }}</strong>
+                <span v-if="entry.item.jp_name && entry.item.jp_name !== entry.item.name" class="gacha-sub">{{ entry.item.jp_name }}</span>
+                <span v-if="entry.item.en_name && entry.item.en_name !== entry.item.name && entry.item.en_name !== entry.item.jp_name" class="gacha-sub">{{ entry.item.en_name }}</span>
+                <span class="gacha-tags">
+                  <NTag size="tiny" :bordered="false">{{ typeLabel(entry.item.type) }}</NTag>
+                  <NTag v-if="entry.item.collab" size="tiny" type="primary" :bordered="false">合作</NTag>
+                </span>
+                <span
+                  v-if="entry.schedule && entry.schedule.status !== 'ended'"
+                  class="gacha-countdown-chip"
+                  :class="`is-${entry.schedule.status}`"
+                >
+                  <template v-if="entry.schedule.status === 'active'">
+                    活動倒數 {{ formatGachaCountdown(entry.schedule.end - now) }}
+                  </template>
+                  <template v-else>
+                    {{ formatGachaCountdown(entry.schedule.start - now) }} 後開始
+                  </template>
+                </span>
+              </div>
+            </RouterLink>
           </div>
-        </RouterLink>
+        </Transition>
       </div>
     </template>
   </div>
@@ -192,6 +312,57 @@ onBeforeUnmount(() => {
 
 .gacha-tabs :deep(.n-tabs-pane-wrapper) {
   display: none;
+}
+
+.tab-swipe-area {
+  touch-action: pan-y;
+  will-change: transform;
+  transition: transform 0.18s ease;
+}
+
+.tab-swipe-area.is-dragging {
+  transition: none;
+}
+
+.tab-swipe-area.is-dragging .gacha-card {
+  pointer-events: none;
+}
+
+.tab-swipe-area img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.tab-next-enter-active,
+.tab-next-leave-active,
+.tab-prev-enter-active,
+.tab-prev-leave-active {
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.tab-next-leave-active,
+.tab-prev-leave-active {
+  transition-duration: 0.12s;
+}
+
+.tab-next-enter-from {
+  opacity: 0;
+  transform: translateX(34px);
+}
+
+.tab-next-leave-to {
+  opacity: 0;
+  transform: translateX(-26px);
+}
+
+.tab-prev-enter-from {
+  opacity: 0;
+  transform: translateX(-34px);
+}
+
+.tab-prev-leave-to {
+  opacity: 0;
+  transform: translateX(26px);
 }
 
 .gacha-grid {

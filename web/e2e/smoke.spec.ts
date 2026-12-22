@@ -29,6 +29,26 @@ test('migrated cat detail renders on /unit and legacy /unit.html alias', async (
   await expect(page.locator('.cat-detail-page')).toContainText('最大基本等級')
 })
 
+test('cat detail: form tabs switch stats in place and survive reload on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/unit?id=6')
+  const picker = page.locator('.form-picker')
+  await expect(picker).toBeVisible()
+  await expect(page.locator('#form-0')).toBeVisible()
+  await expect(page.locator('#form-2')).toBeHidden()
+
+  await picker.getByRole('tab', { name: /三階/ }).click()
+  await expect(page.locator('#form-2')).toBeVisible()
+  await expect(page.locator('#form-0')).toBeHidden()
+  await expect(page.locator('#form-2 h2')).toContainText('三階')
+  await expect(page).toHaveURL(/form=3/)
+
+  await page.reload()
+  await expect(page.locator('#form-2')).toBeVisible()
+  await expect(page.locator('#form-2 h2')).toContainText('三階')
+  await expect(picker.getByRole('tab', { name: /三階/ })).toHaveAttribute('aria-selected', 'true')
+})
+
 test('migrated enemy detail renders on /enemy and legacy /enemy.html alias', async ({ page }) => {
   await page.goto('/enemy?id=32')
   const detail = page.locator('.enemy-detail-page')

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   NAlert,
@@ -74,6 +74,8 @@ const modal = ref<'xp' | 'chart' | 'imgcut' | null>(null)
 const chartType = ref<0 | 1 | 2 | 3>(0)
 const chartFormIndex = ref(0)
 const imgcutForm = ref(0)
+const activeFormIndex = ref(0)
+const formAnchor = ref<HTMLElement | null>(null)
 const notice = ref('')
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -85,6 +87,39 @@ const catId = computed<number | null>(() => {
 
 const layout = computed(() => (prefs.layout === 2 ? 2 : 1))
 const version = computed(() => localVersion.value + prefs.version)
+
+function parseFormParam(raw: unknown, count: number): number {
+  const value = Number(Array.isArray(raw) ? raw[0] : raw)
+  return Number.isInteger(value) && value >= 1 && value <= count ? value - 1 : 0
+}
+
+function selectForm(index: number) {
+  const c = cat.value
+  if (!c || index < 0 || index >= c.forms.length) return
+  const changed = activeFormIndex.value !== index
+  activeFormIndex.value = index
+
+  if (catId.value !== null) {
+    const nextQuery = { ...route.query }
+    if (index === 0) delete nextQuery.form
+    else nextQuery.form = String(index + 1)
+    const current = String(route.query.form ?? '')
+    const next = String(nextQuery.form ?? '')
+    if (current !== next) void router.replace({ query: nextQuery })
+  }
+
+  if (!changed) return
+  nextTick(() => {
+    const anchor = formAnchor.value
+    if (!anchor || typeof window === 'undefined') return
+    const header =
+      Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 56
+    const anchorTop = anchor.getBoundingClientRect().top + window.scrollY - header - 6
+    if (anchorTop > 0 && window.scrollY > anchorTop + 4 && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: Math.max(0, anchorTop), behavior: 'smooth' })
+    }
+  })
+}
 
 function bumpLocal() {
   localVersion.value++
@@ -158,10 +193,19 @@ function resetInteractive(loaded: Cat) {
   }
   imgcutForm.value = 0
   chartFormIndex.value = 0
+  activeFormIndex.value = parseFormParam(route.query.form, loaded.forms.length)
   bumpLocal()
 }
 
 watch(catId, load, { immediate: true })
+
+watch(
+  () => route.query.form,
+  (raw) => {
+    if (!cat.value) return
+    activeFormIndex.value = parseFormParam(raw, cat.value.forms.length)
+  },
+)
 
 watch(
   () => prefs.version,
@@ -264,7 +308,8 @@ function selectMenu(key: string) {
   const c = cat.value
   if (!c) return
   if (key === 'copy') {
-    const url = `${window.location.origin}/unit?id=${c.id}`
+    const formSuffix = activeFormIndex.value ? `&form=${activeFormIndex.value + 1}` : ''
+    const url = `${window.location.origin}/unit?id=${c.id}${formSuffix}`
     navigator.clipboard?.writeText(url).then(
       () => flash('已複製連結'),
       () => flash(url),
@@ -277,6 +322,7 @@ function selectMenu(key: string) {
   }
   if (key.startsWith('graph-')) {
     chartType.value = Number(key.slice(6)) as 0 | 1 | 2 | 3
+    chartFormIndex.value = Math.min(activeFormIndex.value, c.forms.length - 1)
     modal.value = 'chart'
     return
   }
@@ -412,25 +458,77 @@ function formatLabel(form: Cat['forms'][number]): string {
         </div>
 
         <div class="hero-icons">
-          <figure v-for="form in cat.forms" :key="form.id" class="hero-icon-item">
-            <img
-              :src="optImage(form.icon, 160)"
-              :alt="formDisplayName(form)"
-              width="156"
-              height="119"
-              loading="lazy"
-            />
-            <figcaption>{{ CHINESE_NUMBERS[form.lvc] }}階</figcaption>
-          </figure>
+          <template v-if="cat.forms.length > 1">
+            <button
+              v-for="(form, fi) in cat.forms"
+              :key="form.id"
+              type="button"
+              class="hero-icon-item"
+              :class="{ active: fi === activeFormIndex }"
+              :aria-pressed="fi === activeFormIndex"
+              :aria-label="`切換到${CHINESE_NUMBERS[form.lvc]}階 ${formDisplayName(form)}`"
+              @click="selectForm(fi)"
+            >
+              <img
+                :src="optImage(form.icon, 160)"
+                :alt="formDisplayName(form)"
+                width="156"
+                height="119"
+                loading="lazy"
+              />
+              <span class="hero-icon-label">{{ CHINESE_NUMBERS[form.lvc] }}階</span>
+            </button>
+          </template>
+          <template v-else>
+            <figure v-for="form in cat.forms" :key="form.id" class="hero-icon-item static">
+              <img
+                :src="optImage(form.icon, 160)"
+                :alt="formDisplayName(form)"
+                width="156"
+                height="119"
+                loading="lazy"
+              />
+              <figcaption>{{ CHINESE_NUMBERS[form.lvc] }}階</figcaption>
+            </figure>
+          </template>
         </div>
       </header>
 
       <div v-if="notice" class="notice-bar" role="status">{{ notice }}</div>
       <NAlert v-if="error" type="error" :bordered="false" class="inline-alert">{{ error }}</NAlert>
 
+      <div v-if="cat.forms.length > 1" ref="formAnchor" class="form-anchor" aria-hidden="true" />
+      <nav
+        v-if="cat.forms.length > 1"
+        class="form-picker panel"
+        aria-label="切換型態"
+      >
+        <div class="picker-tabs" role="tablist" aria-label="型態">
+          <button
+            v-for="(form, fi) in cat.forms"
+            :key="form.id"
+            type="button"
+            role="tab"
+            class="form-tab"
+            :class="{ active: fi === activeFormIndex }"
+            :aria-selected="fi === activeFormIndex"
+            @click="selectForm(fi)"
+          >
+            <span class="form-tab-tier">{{ CHINESE_NUMBERS[form.lvc] }}階</span>
+            <span class="form-tab-name">{{ formDisplayName(form) }}</span>
+          </button>
+        </div>
+      </nav>
+
       <!-- Layout 1: detailed five-level tables (legacy Bahamut layout). -->
       <template v-if="layout === 1">
-        <section v-for="form in cat.forms.slice(0, 3)" :key="form.id" class="form-section">
+        <section
+          v-for="(form, fi) in cat.forms"
+          v-show="fi === activeFormIndex"
+          :id="`form-${fi}`"
+          :key="form.id"
+          class="form-section"
+        >
           <div class="section-heading">
             <h2>{{ formatLabel(form) }}</h2>
             <div v-if="formDescLines(form).length" class="form-desc">
@@ -452,6 +550,10 @@ function formatLabel(form: Cat['forms'][number]): string {
           <FormDetailTable
             :cat="cat"
             :form="form"
+            :talent-levels="fi === 3 ? talentLevels : null"
+            :super-talent-levels="
+              fi === 3 && talentLevels.length && superTalentLevels.length ? superTalentLevels : null
+            "
             :enable-kaijin="enableKaijin"
             :version="version"
           />
@@ -637,38 +739,16 @@ function formatLabel(form: Cat['forms'][number]): string {
             />
           </section>
         </template>
-
-        <section v-if="cat.forms[3]" class="form-section">
-          <div class="section-heading">
-            <h2>{{ formatLabel(cat.forms[3]) }}</h2>
-            <div v-if="formDescLines(cat.forms[3]).length" class="form-desc">
-              <p v-for="(line, i) in formDescLines(cat.forms[3])" :key="i">{{ line }}</p>
-            </div>
-          </div>
-          <div v-if="fruitData(cat.forms[3])" class="fruit-block panel">
-            <div class="fruit-title">{{ fruitData(cat.forms[3])!.title }}</div>
-            <div v-if="fruitData(cat.forms[3])!.desc" class="fruit-desc" v-html="fruitData(cat.forms[3])!.desc" />
-            <div v-if="fruitData(cat.forms[3])!.materials.length" class="fruit-materials">
-              <div v-for="(mat, i) in fruitData(cat.forms[3])!.materials" :key="i" class="fruit-item">
-                <img :src="optImage(mat.image, 160)" width="64" height="64" alt="" loading="lazy" />
-                <span>{{ mat.count }}</span>
-              </div>
-            </div>
-          </div>
-          <FormDetailTable
-            :cat="cat"
-            :form="cat.forms[3]"
-            :talent-levels="talentLevels"
-            :super-talent-levels="talentLevels.length && superTalentLevels.length ? superTalentLevels : null"
-            :enable-kaijin="enableKaijin"
-            :version="version"
-          />
-        </section>
       </template>
 
       <!-- Layout 2: compact per-form cards (legacy "mochi" layout). -->
       <template v-else>
-        <div v-for="form in cat.forms" :key="form.id" class="simple-form-wrap">
+        <div
+          v-for="(form, fi) in cat.forms"
+          v-show="fi === activeFormIndex"
+          :key="form.id"
+          class="simple-form-wrap"
+        >
           <div v-if="fruitData(form)" class="fruit-block panel">
             <div class="fruit-title">{{ fruitData(form)!.title }}</div>
             <div v-if="fruitData(form)!.desc" class="fruit-desc" v-html="fruitData(form)!.desc" />
@@ -989,18 +1069,101 @@ function formatLabel(form: Cat['forms'][number]): string {
 
 .hero-icon-item {
   margin: 0;
+  padding: 0.25rem 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.74rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.15rem;
-  font-size: 0.74rem;
-  color: var(--text-dim);
+}
+
+button.hero-icon-item {
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+button.hero-icon-item:hover {
+  background: var(--surface-2);
+}
+
+.hero-icon-item.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
 }
 
 .hero-icon-item img {
   width: 112px;
   height: 85px;
   object-fit: contain;
+  display: block;
+}
+
+.form-anchor {
+  height: 0;
+}
+
+.form-picker {
+  position: sticky;
+  top: var(--header-h);
+  z-index: 20;
+  padding: 0.35rem;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.picker-tabs {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.form-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.form-tab:hover {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+.form-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+}
+
+.form-tab-tier {
+  flex-shrink: 0;
+  font-size: 0.76rem;
+  opacity: 0.85;
+}
+
+.form-tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .notice-bar {
@@ -1347,9 +1510,25 @@ function formatLabel(form: Cat['forms'][number]): string {
   .hero-actions {
     width: 100%;
   }
+  .hero-icons {
+    gap: 0.35rem;
+  }
+  .hero-icon-item {
+    padding: 0.25rem 0.2rem;
+  }
   .hero-icon-item img {
     width: 88px;
     height: 67px;
+  }
+  .form-tab {
+    flex-direction: column;
+    align-items: center;
+    gap: 0.05rem;
+    padding: 0.35rem 0.3rem;
+    font-size: 0.82rem;
+  }
+  .form-tab-name {
+    max-width: 100%;
   }
   .combo-item {
     align-items: flex-start;

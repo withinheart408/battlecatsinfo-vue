@@ -73,6 +73,35 @@ describe('views smoke', () => {
     expect(text).toContain('其他資訊')
   })
 
+  it('cat detail: switches forms in place via hero icons and tabs, and restores ?form= deep links', async () => {
+    const { wrapper, router } = await mountAt('/unit?id=9')
+    const tabs = wrapper.findAll('.form-tab')
+    expect(tabs).toHaveLength(3)
+    expect(tabs[0].classes()).toContain('active')
+    const formSections = () => wrapper.findAll('section[id^="form-"]')
+    expect(formSections()).toHaveLength(3)
+    expect(formSections()[0].attributes('style') ?? '').not.toContain('display: none')
+    expect(formSections()[2].attributes('style')).toContain('display: none')
+
+    await wrapper.findAll('button.hero-icon-item')[2].trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.form).toBe('3')
+    expect(tabs[2].classes()).toContain('active')
+    expect(formSections()[2].attributes('style') ?? '').not.toContain('display: none')
+    expect(formSections()[0].attributes('style')).toContain('display: none')
+
+    await tabs[0].trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.form).toBeUndefined()
+    expect(tabs[0].classes()).toContain('active')
+
+    const deepLink = await mountAt('/unit?id=9&form=3')
+    expect(deepLink.wrapper.findAll('.form-tab')[2].classes()).toContain('active')
+    expect(deepLink.wrapper.findAll('section[id^="form-"]')[2].attributes('style') ?? '').not.toContain(
+      'display: none',
+    )
+  })
+
   it('cat detail: renders a basic cat without talents', async () => {
     const { wrapper } = await mountAt('/unit?id=0')
     const text = wrapper.text()

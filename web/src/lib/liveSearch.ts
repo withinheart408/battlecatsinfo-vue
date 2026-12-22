@@ -2,7 +2,6 @@ import { TextSearcher, stagePageHref } from '@/domain/generated/search.mjs'
 import type { CatRecord, EnemyRecord } from '@/lib/data-schemas'
 import type { MapData, StageData } from '@/lib/stage'
 import type { CollabNavItem, GachaIndexItem, TranslationRow } from '@/types'
-import { legacyUrl } from '@/lib/legacy'
 
 export interface SearchBundle {
   cats: CatRecord[]
@@ -81,7 +80,7 @@ export function buildSearchSections(q: string, data: SearchBundle): SearchSectio
     total: catsFound.length,
     more: { label: '查看全部 →', to: `/cats?q=${encoded}` },
     items: catsFound.map(item => ({
-      href: legacyUrl(`/unit.html?id=${item.i}`),
+      href: `/unit?id=${item.i}`,
       main: item.forms?.[0]?.name || item.forms?.[0]?.jpName || `#${item.i}`,
       sub: item.forms?.[0]?.jpName || '',
     })),
@@ -91,7 +90,7 @@ export function buildSearchSections(q: string, data: SearchBundle): SearchSectio
     total: enemiesFound.length,
     more: { label: '查看全部 →', to: `/enemies?q=${encoded}` },
     items: enemiesFound.map(item => ({
-      href: legacyUrl(`/enemy.html?id=${item.i}`),
+      href: `/enemy?id=${item.i}`,
       main: item.name || item.jpName || `#${item.i}`,
       sub: item.jpName || '',
     })),

@@ -6,7 +6,6 @@ import { TextSearcher } from '@/domain/generated/search.mjs'
 import { enemySpecies, useCatalogStore } from '@/stores/catalog'
 import type { Enemy } from '@/domain/generated/unit.mjs'
 import { usePrefsStore } from '@/stores/prefs'
-import { legacyUrl } from '@/lib/legacy'
 import { optImage } from '@/lib/images'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { compileExpression, joinTokens, orderedSelection, parseTokenList, simplify } from '@/lib/expr'
@@ -557,12 +556,12 @@ onMounted(async () => {
               <tr v-for="row in pagedResults" :key="row.form.id">
                 <td class="nowrap">{{ row.form.id }}</td>
                 <td>
-                  <a :href="legacyUrl('/enemy.html?id=' + row.form.id)" class="icon-link">
+                  <a :href="`/enemy?id=${row.form.id}`" class="icon-link">
                     <img :src="optImage(row.form.icon)" :alt="row.form.name || row.form.jpName || '?'" width="64" height="64" loading="lazy" class="enemy-icon" />
                   </a>
                 </td>
                 <td>
-                  <a :href="legacyUrl('/enemy.html?id=' + row.form.id)" class="unit-name">{{ row.form.name || row.form.jpName || '?' }}</a>
+                  <a :href="`/enemy?id=${row.form.id}`" class="unit-name">{{ row.form.name || row.form.jpName || '?' }}</a>
                   <span v-if="row.form.name && row.form.jpName" class="jp-name">{{ row.form.jpName }}</span>
                 </td>
                 <td class="num">{{ fmtNum(row.form.hp) }}</td>

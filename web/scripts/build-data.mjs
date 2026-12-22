@@ -43,6 +43,16 @@ const checkFiles = [
 ]
 
 if (ifMissing && checkFiles.every(f => fs.existsSync(f))) {
+  // Keep the hand-written shim/declarations in sync even when the heavy legacy
+  // build is skipped. Without this, local typecheck/tests could silently use
+  // stale copies after editing src/domain/common.mjs or *.d.mts.
+  for (const name of ['common.mjs', 'common.d.mts', 'unit.d.mts', 'search.d.mts', 'zh_conv_table.d.mts']) {
+    const src = path.join(webDir, 'src', 'domain', name)
+    const dest = path.join(domainOut, name)
+    if (fs.existsSync(src) && (!fs.existsSync(dest) || fs.readFileSync(src, 'utf8') !== fs.readFileSync(dest, 'utf8'))) {
+      fs.copyFileSync(src, dest)
+    }
+  }
   process.exit(0)
 }
 

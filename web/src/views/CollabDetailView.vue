@@ -3,7 +3,6 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { NAlert, NButton, NSpin } from '@/ui'
 import { useCatalogStore } from '@/stores/catalog'
-import { legacyUrl } from '@/lib/legacy'
 import { optImage, optSrcset } from '@/lib/images'
 import type { CollabDetail } from '@/types'
 
@@ -94,7 +93,7 @@ function rewardIsCat(reward: { cat_id?: number }): boolean {
       <section v-if="collab.stamp?.length" class="collab-section">
         <h2>登入獎章</h2>
         <div class="unit-icon-row">
-          <a v-for="id in collab.stamp" :key="id" :href="legacyUrl('/unit.html?id=' + id)" target="_blank" rel="noopener">
+          <a v-for="id in collab.stamp" :key="id" :href="`/unit?id=${id}`" target="_blank" rel="noopener">
             <img :src="optImage(`/img/u/${id}/0.png`)" :alt="`貓咪 #${id}`" width="104" height="79" loading="lazy" />
           </a>
         </div>
@@ -103,7 +102,7 @@ function rewardIsCat(reward: { cat_id?: number }): boolean {
       <section v-if="collab.buy?.length" class="collab-section">
         <h2>課金購買貓咪</h2>
         <div class="unit-icon-row">
-          <a v-for="id in collab.buy" :key="id" :href="legacyUrl('/unit.html?id=' + id)" target="_blank" rel="noopener">
+          <a v-for="id in collab.buy" :key="id" :href="`/unit?id=${id}`" target="_blank" rel="noopener">
             <img :src="optImage(`/img/u/${id}/0.png`)" :alt="`貓咪 #${id}`" width="104" height="79" loading="lazy" />
           </a>
         </div>
@@ -112,7 +111,7 @@ function rewardIsCat(reward: { cat_id?: number }): boolean {
       <section v-if="collab.other?.length" class="collab-section">
         <h2>其他獲取方式的貓咪</h2>
         <div class="unit-icon-row">
-          <a v-for="id in collab.other" :key="id" :href="legacyUrl('/unit.html?id=' + id)" target="_blank" rel="noopener">
+          <a v-for="id in collab.other" :key="id" :href="`/unit?id=${id}`" target="_blank" rel="noopener">
             <img :src="optImage(`/img/u/${id}/0.png`)" :alt="`貓咪 #${id}`" width="104" height="79" loading="lazy" />
           </a>
         </div>
@@ -121,7 +120,7 @@ function rewardIsCat(reward: { cat_id?: number }): boolean {
       <section v-if="collab.enemies?.length" class="collab-section">
         <h2>敵人</h2>
         <div class="enemy-icon-row">
-          <a v-for="id in collab.enemies" :key="id" :href="legacyUrl('/enemy.html?id=' + id)" target="_blank" rel="noopener">
+          <a v-for="id in collab.enemies" :key="id" :href="`/enemy?id=${id}`" target="_blank" rel="noopener">
             <img :src="optImage(`/img/e/${id}/0.png`)" :alt="`敵人 #${id}`" width="64" height="64" loading="lazy" />
           </a>
         </div>
@@ -156,7 +155,7 @@ function rewardIsCat(reward: { cat_id?: number }): boolean {
                 <td>
                   <span class="reward-list">
                     <template v-for="(reward, ri) in st.rewards" :key="ri">
-                      <a v-if="rewardIsCat(reward)" :href="legacyUrl('/unit.html?id=' + reward.cat_id)" target="_blank" rel="noopener">
+                      <a v-if="rewardIsCat(reward)" :href="`/unit?id=${reward.cat_id}`" target="_blank" rel="noopener">
                         <img :src="optImage(reward.icon)" :alt="reward.name || `貓咪 #${reward.cat_id}`" width="104" height="79" loading="lazy" class="reward-cat" />
                       </a>
                       <img v-else :src="optImage(reward.icon)" :alt="reward.name || '獎勵'" width="128" height="128" loading="lazy" class="reward-item" />

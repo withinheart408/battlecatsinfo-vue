@@ -16,7 +16,6 @@ import {
 } from '@/ui'
 import { usePrefsStore, type ThemeMode, type UnitMode, type RangeMode } from '@/stores/prefs'
 import { TREASURE_CATEGORIES, type TreasureInfo } from '@/lib/treasures'
-import { legacyUrl } from '@/lib/legacy'
 import { optImage } from '@/lib/images'
 
 const prefs = usePrefsStore()
@@ -351,10 +350,10 @@ function doResetTreasures() {
               <tbody>
                 <tr v-for="cat in prefs.starCats" :key="cat.id">
                   <td>
-                    <a :href="legacyUrl('/unit.html?id=' + cat.id)" target="_blank" rel="noopener">#{{ cat.id }}</a>
+                    <a :href="`/unit?id=${cat.id}`" target="_blank" rel="noopener">#{{ cat.id }}</a>
                   </td>
                   <td>
-                    <a :href="legacyUrl('/unit.html?id=' + cat.id)" target="_blank" rel="noopener">
+                    <a :href="`/unit?id=${cat.id}`" target="_blank" rel="noopener">
                       <img :src="optImage(cat.icon)" :alt="cat.name" width="104" height="79" loading="lazy" />
                     </a>
                   </td>

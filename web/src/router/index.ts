@@ -32,6 +32,20 @@ export const routes: RouteRecordRaw[] = [
       meta: { title: '敵人搜尋' },
     },
     {
+      path: '/unit',
+      alias: ['/unit.html'],
+      name: 'cat-detail',
+      component: () => import('@/views/CatDetailView.vue'),
+      meta: { title: '貓咪詳細' },
+    },
+    {
+      path: '/enemy',
+      alias: ['/enemy.html'],
+      name: 'enemy-detail',
+      component: () => import('@/views/EnemyDetailView.vue'),
+      meta: { title: '敵人詳細' },
+    },
+    {
       path: '/translator',
       alias: ['/translator.html'],
       name: 'translator',

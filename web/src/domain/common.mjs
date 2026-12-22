@@ -31,7 +31,13 @@ async function fetchJson(url) {
     pending.catch(() => jsonCache.delete(url));
     jsonCache.set(url, pending);
   }
-  return pending;
+  // Return a fresh copy each call: legacy loaders mutate the fetched records
+  // in place (e.g. Cat turns info.talents into an Int16Array), so sharing one
+  // cached object would make a second load fail.
+  const data = await pending;
+  return typeof structuredClone === 'function'
+    ? structuredClone(data)
+    : JSON.parse(JSON.stringify(data));
 }
 
 function resolveProtoObject(data) {
@@ -375,6 +381,22 @@ function displaySpeed(num) {
   return config.range === 'u' ? `${num + num} u/F` : currentFormatter().format(num);
 }
 
+function getCombinations(arr) {
+  if (!arr.length) return [];
+  const combi = [];
+  let temp;
+  const slent = 2 << arr.length - 1;
+  for (let i = 0; i < slent; i++) {
+    temp = [];
+    for (let j = 0; j < arr.length; j++)
+      if (i & (j ? (2 << j - 1) : 1))
+        temp.push(arr[j]);
+    if (temp.length)
+      combi.push(temp);
+  }
+  return combi;
+}
+
 export {
   translatorStores,
   AutoIdb,
@@ -398,5 +420,6 @@ export {
   formatTemplate,
   saveUrl,
   saveBlob,
+  getCombinations,
   treasures,
 };

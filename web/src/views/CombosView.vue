@@ -115,7 +115,7 @@ onMounted(async () => {
               <template v-for="idx in 5" :key="idx">
                 <a
                   v-if="combo.units[idx - 1]"
-                  :href="legacyUrl('/unit.html?id=' + combo.units[idx - 1]![0])"
+                  :href="`/unit?id=${combo.units[idx - 1]![0]}`"
                   class="combo-unit"
                   :title="`#${combo.units[idx - 1]![0]} 型態 ${combo.units[idx - 1]![1]}`"
                 >

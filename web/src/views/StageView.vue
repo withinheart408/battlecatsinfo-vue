@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { useRoute, useRouter } from 'vue-router'
 import { numStr } from '@/domain/generated/common.mjs'
 import { catEnv, loadCat, type Cat } from '@/domain/generated/unit.mjs'
-import { legacyUrl } from '@/lib/legacy'
 import { optImage } from '@/lib/images'
 import {
   QQ,
@@ -378,8 +377,8 @@ function formatTime(raw: string | undefined): string {
 }
 
 function enemyHref(row: { enemyId: number; stageMult: number; stageAtkMult: number; noStageMag: boolean }) {
-  const base = `/enemy.html?id=${row.enemyId}&mag=${row.stageMult}&atkMag=${row.stageAtkMult}`
-  return legacyUrl(row.noStageMag ? base : `${base}&stageMag=${stageCrownMult.value}`)
+  const base = `/enemy?id=${row.enemyId}&mag=${row.stageMult}&atkMag=${row.stageAtkMult}`
+  return row.noStageMag ? base : `${base}&stageMag=${stageCrownMult.value}`
 }
 
 function secondTime(row: { second: string; secondEnd: string }): string {
@@ -1011,7 +1010,7 @@ onBeforeUnmount(() => {
                   <td>
                     <a
                       v-if="row.cid != null"
-                      :href="legacyUrl('/unit.html?id=' + row.cid)"
+                      :href="`/unit?id=${row.cid}`"
                       target="_blank"
                       rel="noopener"
                     >{{ row.name }}</a>
@@ -1035,7 +1034,7 @@ onBeforeUnmount(() => {
                   <td>
                     <a
                       v-if="row.cid != null"
-                      :href="legacyUrl('/unit.html?id=' + row.cid)"
+                      :href="`/unit?id=${row.cid}`"
                       target="_blank"
                       rel="noopener"
                     >{{ row.name }}</a>
@@ -1073,7 +1072,7 @@ onBeforeUnmount(() => {
                   <td>
                     <a
                       v-if="row.cid != null"
-                      :href="legacyUrl('/unit.html?id=' + row.cid)"
+                      :href="`/unit?id=${row.cid}`"
                       target="_blank"
                       rel="noopener"
                     >{{ row.name }}</a>
@@ -1208,12 +1207,12 @@ onBeforeUnmount(() => {
                 <tbody>
                   <tr v-for="u in fixedData.units" :key="u.id + '-' + u.formIdx">
                     <td>
-                      <a :href="legacyUrl('/unit.html?id=' + u.id)" target="_blank" rel="noopener">
+                      <a :href="`/unit?id=${u.id}`" target="_blank" rel="noopener">
                         <img :src="optImage(u.icon)" class="fixedln-img" alt="" loading="lazy" />
                       </a>
                     </td>
                     <td>
-                      <a :href="legacyUrl('/unit.html?id=' + u.id)" target="_blank" rel="noopener">{{ u.name }}</a>
+                      <a :href="`/unit?id=${u.id}`" target="_blank" rel="noopener">{{ u.name }}</a>
                     </td>
                     <td>{{ u.lvText }}</td>
                     <td>{{ numStr(u.hp) }}</td>

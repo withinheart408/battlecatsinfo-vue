@@ -1,6 +1,6 @@
 /**
  * Helpers for linking to pages of the legacy static build that have not been
- * migrated to the Vue app yet (schedule, unit detail, enemy detail, ...).
+ * migrated to the Vue app yet (schedule, ImgCut, DPS graph, ...).
  *
  * The legacy site is deployed next to the Vue app on the same host. Override
  * the base with VITE_LEGACY_ORIGIN at build time when the layout differs.
@@ -20,9 +20,20 @@ export function legacyUrl(pathAndQuery: string): string {
   return `${origin}${pathAndQuery}`
 }
 
-/** True for legacy static pages like `/unit.html?id=1` or `/schedule.html`. */
+/** True for legacy static pages like `/schedule.html` or `/imgcut.html`. */
 export function isLegacyPagePath(path: string): boolean {
   return /\.html?$/i.test(path)
+}
+
+/** Vue routes for detail pages that used to live on the legacy site. */
+export function unitUrl(id: number | string): string {
+  return `/unit?id=${id}`
+}
+
+export function enemyUrl(id: number | string, params?: Record<string, string | number>): string {
+  const search = new URLSearchParams({ id: String(id) })
+  for (const [key, value] of Object.entries(params ?? {})) search.set(key, String(value))
+  return `/enemy?${search.toString()}`
 }
 
 /** Links for pages/tools that still live on the legacy site. */
@@ -34,8 +45,8 @@ export interface LegacyLink {
 }
 
 export const LEGACY_LINKS = {
-  unit: (id: number | string) => legacyUrl(`/unit.html?id=${id}`),
-  enemy: (id: number | string) => legacyUrl(`/enemy.html?id=${id}`),
+  unit: unitUrl,
+  enemy: enemyUrl,
   stage: (s?: string) => `/stage${s ? `?s=${s}` : ''}`,
   schedule: () => legacyUrl('/schedule.html'),
   monthlyQuests: () => legacyUrl('/enemy_stage_search.html'),

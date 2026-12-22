@@ -77,6 +77,7 @@ export const AB_EXPLOSION: number
 export const AB_KAIJIN: number
 export const AB_DRAIN: number
 export const AB_SHORTENED_CD: number
+export const AB_DEBUF_UP: number
 
 export const RES_WEAK: number
 export const RES_STOP: number
@@ -145,6 +146,7 @@ export class Enemy {
   i: number
   name: string
   jpName: string
+  info: Record<string, any>
   [key: string]: any
 }
 

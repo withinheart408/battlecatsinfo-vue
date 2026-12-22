@@ -62,6 +62,8 @@ npm run e2e --prefix web
 ## 上游改动可能影响的地方
 
 - **数据 schema**：`data/*.tsv`、`data/*_scheme.json` 变化后，重新生成的数据可能让 `web` 单测或页面报错；先跑 `npm test --prefix web`。运行时会由 `src/lib/data-schemas.ts` 的 valibot schema 校验 `public/data/*.json` 的结构，上游新增或改名字段导致校验失败时，按报错里的字段路径更新 schema（并在 `tests/data-schemas.test.ts` 同步样例）；新增 JSON 文件记得同时补 schema 与 `stores/catalog.ts` 的加载处。
-- **生成代码接口**：`template/js/unit.mjs`、`search.mjs` 的类型声明在 `web/src/domain/*.d.mts`；上游改接口时要同步更新手写声明（生成文件本身 gitignored）。
+- **生成代码接口**：`template/js/unit.mjs`、`search.mjs` 的类型声明在 `web/src/domain/*.d.mts`；上游改接口时要同步更新手写声明。`build-data --if-missing` 会自动把 `src/domain/common.mjs` 与 `*.d.mts` 同步进 `src/domain/generated/`，无需手工复制。
+- **数据层 shim**：`template/js/common.mjs` 的公共导出（如 `getCombinations`）变化时同步 `web/src/domain/common.mjs`；shim 的 `fetchJson` 每次返回 `structuredClone` 副本，因为旧 `Cat`/`loadCat` 会原地把 `talents` 字符串改成 `Int16Array`，共享缓存对象会让第二次加载崩溃。
+- **详情页逻辑**：旧站 `template/js/unit.js`、`enemy.js`、`cat_stat_table.mjs`、`enemy_stat_table.mjs` 的详情计算已移植到 `web/src/lib/catDetail.ts`、`enemyDetail.ts`（视图在 `views/CatDetailView.vue`、`EnemyDetailView.vue`）。上游调整详情字段、标签对应（例如攻击周期 `attackF` 与攻击间隔 `tba` 的顺序）或新增能力类型时，对照旧站同步更新并跑 `tests/detail-pages.test.ts`、`tests/views.test.ts`。
 - **旧站生成器**：`web/scripts/build-data.mjs` 依赖 `_out/` 的文件名和 `_out/parser.js` UMD 包装；上游若改输出布局需改这里。
 - **图片目录**：上游 `img/` 在独立仓库，缺图由 nginx 回源 GitHub Pages 并缓存；发版前可用 `web/scripts/optimize-images.py` 增补 WebP 并升 `IMG_OPT_PREFIX`（当前 `v2`）。

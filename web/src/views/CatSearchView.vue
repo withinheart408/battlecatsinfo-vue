@@ -14,7 +14,6 @@ import type { Cat, CatForm } from '@/domain/generated/unit.mjs'
 import { useCatalogStore } from '@/stores/catalog'
 import { MAX_COMPARE, useCompareStore } from '@/stores/compare'
 import { usePrefsStore } from '@/stores/prefs'
-import { legacyUrl } from '@/lib/legacy'
 import { optImage } from '@/lib/images'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { compileExpression, joinTokens, orderedSelection, parseTokenList, simplify } from '@/lib/expr'
@@ -732,12 +731,12 @@ onBeforeUnmount(() => {
                 <td class="nowrap">{{ row.form.id }}-{{ row.form.lvc + 1 }}</td>
                 <td class="nowrap">Lv {{ row.form.baseLv }} + {{ row.form.plusLv }}</td>
                 <td>
-                  <a :href="legacyUrl('/unit.html?id=' + row.form.id)" class="icon-link">
+                  <a :href="`/unit?id=${row.form.id}`" class="icon-link">
                     <img :src="optImage(row.form.icon)" :alt="row.form.name || row.form.jpName" width="104" height="79" loading="lazy" class="unit-icon" />
                   </a>
                 </td>
                 <td>
-                  <a :href="legacyUrl('/unit.html?id=' + row.form.id)" class="unit-name">{{ row.form.name || row.form.jpName }}</a>
+                  <a :href="`/unit?id=${row.form.id}`" class="unit-name">{{ row.form.name || row.form.jpName }}</a>
                   <span v-if="row.form.name && row.form.jpName" class="jp-name">{{ row.form.jpName }}</span>
                 </td>
                 <td class="num">{{ fmtNum(row.form.hp) }}</td>

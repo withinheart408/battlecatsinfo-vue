@@ -62,6 +62,35 @@ describe('views smoke', () => {
     expect(wrapper.text()).toContain('共有 59 個結果（共 804 個敵人）')
   })
 
+  it('cat detail: renders migrated stat tables, talents and extras', async () => {
+    const { wrapper } = await mountAt('/unit?id=9')
+    const text = wrapper.text()
+    expect(text).toContain('女優貓')
+    expect(text).not.toContain('載入貓咪資料中')
+    expect(text).toContain('本能解放')
+    expect(text).toContain('消耗NP一覽')
+    expect(text).toContain('三階本能完全升滿的數值表格')
+    expect(text).toContain('其他資訊')
+  })
+
+  it('cat detail: renders a basic cat without talents', async () => {
+    const { wrapper } = await mountAt('/unit?id=0')
+    const text = wrapper.text()
+    expect(text).toContain('貓咪')
+    expect(text).not.toContain('載入貓咪資料中')
+    expect(text).toContain('其他資訊')
+    expect(text).not.toContain('本能解放')
+  })
+
+  it('enemy detail: renders migrated enemy stats and appearances', async () => {
+    const { wrapper } = await mountAt('/enemy?id=32')
+    const text = wrapper.text()
+    expect(text).toContain('鴕鳥愛美惠')
+    expect(text).not.toContain('載入敵人資料中')
+    expect(text).toContain('搜尋出現關卡')
+    expect(text).toContain('其他範圍攻擊')
+  })
+
   it('home: card art uses small optimized WebP thumbnails', async () => {
     const { wrapper } = await mountAt('/')
     const srcs = wrapper.findAll('.card-art img').map(i => i.attributes('src'))

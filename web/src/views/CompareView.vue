@@ -18,7 +18,6 @@ import {
 import { useCatalogStore } from '@/stores/catalog'
 import { MAX_COMPARE, useCompareStore, type CompareEntry } from '@/stores/compare'
 import { usePrefsStore } from '@/stores/prefs'
-import { legacyUrl } from '@/lib/legacy'
 import { optImage } from '@/lib/images'
 import { NAlert, NButton, NSelect, NSpin } from '@/ui'
 import type { SelectOption } from '@/ui'
@@ -375,7 +374,7 @@ onMounted(async () => {
                   >
                     移除
                   </NButton>
-                  <a :href="legacyUrl('/unit.html?id=' + entry.cat.id)" class="cat-thumb-link">
+                  <a :href="`/unit?id=${entry.cat.id}`" class="cat-thumb-link">
                     <img
                       :src="optImage(entry.form.icon)"
                       :alt="entry.form.name || entry.form.jpName || ''"

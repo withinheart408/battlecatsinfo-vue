@@ -18,6 +18,41 @@ test('cat search matches simplified query and includes summoned spirits', async 
   await expect(page.locator('table tbody')).toContainText('「孤月騎士路諾斯」的精靈')
 })
 
+test('migrated cat detail renders on /unit and legacy /unit.html alias', async ({ page }) => {
+  await page.goto('/unit?id=0')
+  const detail = page.locator('.cat-detail-page')
+  await expect(detail).toContainText('貓咪')
+  await expect(detail).toContainText('其他資訊')
+  await expect(detail).not.toContainText('載入貓咪資料中')
+
+  await page.goto('/unit.html?id=0')
+  await expect(page.locator('.cat-detail-page')).toContainText('最大基本等級')
+})
+
+test('migrated enemy detail renders on /enemy and legacy /enemy.html alias', async ({ page }) => {
+  await page.goto('/enemy?id=32')
+  const detail = page.locator('.enemy-detail-page')
+  await expect(detail).toContainText('鴕鳥愛美惠')
+  await expect(detail).not.toContainText('載入敵人資料中')
+
+  await page.goto('/enemy.html?id=32')
+  await expect(page.locator('.enemy-detail-page')).toContainText('鴕鳥愛美惠')
+})
+
+test('enemy detail: multiplier updates stats and appearances modal lists stages', async ({ page }) => {
+  await page.goto('/enemy?id=32')
+  const hp = page.locator('.stats-grid .stat-cell').filter({ hasText: 'HP' }).locator('strong')
+  await expect(hp).toHaveText('340,000')
+  const mult = page.getByLabel('關卡倍率')
+  await mult.fill('200')
+  await mult.blur()
+  await expect(hp).toHaveText('680,000')
+
+  await page.getByRole('button', { name: '搜尋出現關卡' }).click()
+  await expect(page.locator('.appears-list')).toContainText('傳奇關卡')
+  await expect(page.locator('.appears-list')).toContainText('壞蛋的密林')
+})
+
 test('mobile overlay boots from the main bundle and serves home instant search', async ({ page }) => {
   await page.goto('/')
   const form = page.locator('.hero-search.bc-home-search')

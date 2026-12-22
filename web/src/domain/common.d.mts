@@ -62,4 +62,5 @@ export function pagination(options: {
 export function formatTemplate(template: string, params: any[], extra?: Record<string, any>): string
 export function saveUrl(url: string, filename?: string): void
 export function saveBlob(blob: Blob, filename?: string): void
+export function getCombinations<T>(arr: T[]): T[][]
 export const treasures: number[]

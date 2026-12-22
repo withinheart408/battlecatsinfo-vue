@@ -3,7 +3,6 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { NAlert, NButton, NSpin, NTag } from '@/ui'
 import { useCatalogStore } from '@/stores/catalog'
-import { legacyUrl } from '@/lib/legacy'
 import { optImage, optSrcset } from '@/lib/images'
 import type { GachaDetailData } from '@/types'
 
@@ -90,7 +89,7 @@ watch(slug, s => { void load(s) }, { immediate: true })
                 {{ cat.name }}
                 <span v-if="cat.rate" class="cat-rate"><NTag type="error" size="tiny" :bordered="false">出現機率×{{ cat.rate }}</NTag></span>
               </div>
-              <a :href="legacyUrl('/unit.html?id=' + cat.id)" target="_blank" rel="noopener" class="cat-img">
+              <a :href="`/unit?id=${cat.id}`" target="_blank" rel="noopener" class="cat-img">
                 <img :src="optImage(cat.img)" :alt="cat.name" width="104" height="79" loading="lazy" />
               </a>
               <div class="cat-desc">
@@ -117,7 +116,7 @@ watch(slug, s => { void load(s) }, { immediate: true })
                   <img :src="optImage(item.imgSrc)" :style="item.imgStyle || undefined" :width="item.imgWidth" :height="item.imgHeight" loading="lazy" alt="" />
                 </td>
                 <td>
-                  <a v-if="item.info && item.info.id !== undefined" :href="legacyUrl('/unit.html?id=' + item.info.id)" target="_blank" rel="noopener">
+                  <a v-if="item.info && item.info.id !== undefined" :href="`/unit?id=${item.info.id}`" target="_blank" rel="noopener">
                     {{ item.info.name }}
                   </a>
                   <template v-else>{{ item.info?.name }}</template>
@@ -156,7 +155,7 @@ watch(slug, s => { void load(s) }, { immediate: true })
         <details v-if="data.item_free" open class="panel group-box">
           <summary class="group-summary">11連自動出現在倉庫</summary>
           <div class="free-cat">
-            <a :href="legacyUrl('/unit.html?id=' + data.item_free.id)" target="_blank" rel="noopener">
+            <a :href="`/unit?id=${data.item_free.id}`" target="_blank" rel="noopener">
               <img :src="optImage(data.item_free.img)" :alt="data.item_free.name" width="104" height="79" loading="lazy" />
             </a>
             <div class="cat-desc">
@@ -174,7 +173,7 @@ watch(slug, s => { void load(s) }, { immediate: true })
                   {{ cat.name }}
                   <span v-if="cat.rate" class="cat-rate"><NTag type="error" size="tiny" :bordered="false">出現機率×{{ cat.rate }}</NTag></span>
                 </div>
-                <a :href="legacyUrl('/unit.html?id=' + cat.id)" target="_blank" rel="noopener">
+                <a :href="`/unit?id=${cat.id}`" target="_blank" rel="noopener">
                   <img :src="optImage(cat.img)" :alt="cat.name" width="104" height="79" loading="lazy" />
                 </a>
                 <div class="cat-desc">
@@ -189,7 +188,7 @@ watch(slug, s => { void load(s) }, { immediate: true })
           <summary class="group-summary">{{ entry.name }}</summary>
           <div class="minor-list">
             <template v-for="(cat, ci) in entry.cats" :key="cat.id">
-              <a :href="legacyUrl('/unit.html?id=' + cat.id)" target="_blank" rel="noopener">{{ cat.name }}</a><template v-if="Number(ci) < entry.cats.length - 1">、</template>
+              <a :href="`/unit?id=${cat.id}`" target="_blank" rel="noopener">{{ cat.name }}</a><template v-if="Number(ci) < entry.cats.length - 1">、</template>
             </template>
           </div>
         </details>
@@ -221,7 +220,7 @@ watch(slug, s => { void load(s) }, { immediate: true })
                 </td>
                 <td>
                   <template v-if="item.info">
-                    <a v-if="item.info.id !== undefined" :href="legacyUrl('/unit.html?id=' + item.info.id)" target="_blank" rel="noopener">{{ item.info.name }}</a>
+                    <a v-if="item.info.id !== undefined" :href="`/unit?id=${item.info.id}`" target="_blank" rel="noopener">{{ item.info.name }}</a>
                     <template v-else>{{ item.info.name }}</template>
                     <template v-if="item.info.must">{{ item.info.must }}</template>
                   </template>

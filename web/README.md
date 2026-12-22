@@ -20,10 +20,10 @@ web/
 ├─ scripts/optimize-images.py  把旧站 PNG 批量转 WebP，并生成 160/320/640 宽度变体
 ├─ public/                  图标、manifest、以及生成的 data/（git 忽略）
 ├─ src/
-│  ├─ components/           顶栏、底栏、筛选芯片组、分页条、即时搜索框
+│  ├─ components/           顶栏、底栏、筛选芯片组、分页条、即时搜索框，以及 detail/ 详情页表格与能力组件
 │  ├─ domain/               旧站数据层适配：common.mjs（fetch 版 shim）+ 生成的 unit/search
 │  ├─ generated/            旧站 parser.js 与 options.json（生成物，git 忽略）
-│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts / stageDetail.ts / stageSearch.ts）、比较指标（compareMetrics.ts）、猫咪列表过滤（catListFilter.ts）、数据校验（data-schemas.ts）、即时搜索（liveSearch.ts）、优化图片 URL（images.ts）
+│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts / stageDetail.ts / stageSearch.ts）、比较指标（compareMetrics.ts）、猫咪列表过滤（catListFilter.ts）、猫咪详情（catDetail.ts）、敌人详情（enemyDetail.ts）、数据校验（data-schemas.ts）、即时搜索（liveSearch.ts）、优化图片 URL（images.ts）
 │  ├─ stores/               catalog（数据）、prefs（主题/语言/收藏/宝物等偏好）
 │  ├─ router/               路由表
 │  ├─ ui/                   Naive UI 具名导出与明暗主题 themeOverrides
@@ -38,6 +38,8 @@ web/
 | `/` | 首頁（功能總覽） |
 | `/cats`（别名 `/search`、`/search.html`） | 貓咪搜尋：名稱/ID 跨簡繁搜尋、稀有度/敵人屬性/攻擊類型/能力篩選、自動與手動篩選式、排序、分頁、收藏 |
 | `/enemies`（别名 `/esearch`、`/esearch.html`） | 敵人搜尋：屬性/種類/攻擊類型/能力篩選、排序、分頁 |
+| `/unit`（别名 `/unit.html`） | 貓咪詳細：詳細/簡易雙佈局、五級數值表、形態描述與進化素材、本能/超本能 NP 消耗互動表、其他加成、本能玉、聯組、經驗值與成長圖表、ImgCut 彈窗 |
+| `/enemy`（别名 `/enemy.html`） | 敵人詳細：倍率即時計算、屬性/能力（含連續攻擊、惡魔盾等互動切換）、出現關卡分組彈窗與外部工具 |
 | `/translator`（别名 `/translator.html`） | 翻譯工具（繁中/簡中/日文對照，含貓咪、敵人、關卡、道具、獎章等詞條） |
 | `/combos`（别名 `/combos.html`） | 貓咪聯組一覽 |
 | `/gachas`（别名 `/gachas.html`） | 轉蛋一覽（依常駐/活動/稀有/分類/合作分頁 + 關鍵字） |
@@ -49,7 +51,7 @@ web/
 | `/stage/custom`（别名 `/stage3.html`） | 關卡資訊（特製分類視圖，共用 `StageView`） |
 | `/settings`（别名 `/settings.html`） | 設定：一般、備份、快取、我的最愛、寶物 |
 
-尚未迁移的页面（關卡表、月間任務、日程、獎章、排獎勵、ImgCut、比較、圖鑑、`unit.html`、`enemy.html` 等）
+尚未迁移的页面（關卡表、月間任務、日程、獎章、排獎勵、ImgCut、圖鑑、動畫、DPS 圖表等）
 通过 `src/lib/legacy.ts` 生成旧站链接：
 
 - 生产环境默认：Vue 站与旧站同主机、旧站端口 `11080`（当前端口 `11081` 时自动指向同主机 `:11080`）
@@ -83,7 +85,7 @@ npm run sync-upstream  # 合并上游 origin/master 并自动重建数据、跑 
 3. 复制 `template/js/unit.mjs`、`search.mjs`、`zh_conv_table.mjs` 到 `src/domain/generated/`，并附上手写的 `common.mjs` shim 与类型声明
 4. 把 `js/parser.js` 与 `options.json`（版本号、敌人种类等）放到 `src/generated/`
 
-以上生成物全部在 `.gitignore` 中，不随仓库提交。
+以上生成物全部在 `.gitignore` 中，不随仓库提交。`npm run pretest` / `predev` / `pretypecheck` 使用的 `build-data.mjs --if-missing` 在产物已存在时会跳过耗时的旧站 `node build.js`，但仍会把 `src/domain/common.mjs` 和 `*.d.mts` 同步到 `src/domain/generated/`，避免本地改完手写 shim/声明后测试仍跑到旧副本。
 
 ### 图片优化（省带宽）
 

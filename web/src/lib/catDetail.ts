@@ -499,17 +499,22 @@ function atkCellLines(
   return { lines, maxLen }
 }
 
+function levelsDesc(...levels: number[]): number[] {
+  return levels.sort((a, b) => b - a)
+}
+
 export function defaultDetailedLevels(cat: Cat, form: CatForm, superTalents = false): number[] {
-  if (form.lvc > 2 || superTalents) return [60, 65, 70, 75, 80]
+  // 高等级排前面，手机首屏优先看到满级/高等级数据
+  if (form.lvc > 2 || superTalents) return levelsDesc(60, 65, 70, 75, 80)
   switch (form.lvc) {
     case 0:
-      return (cat.maxLevel as number) < 50 ? [1, 10, 20, 25, 30] : [1, 10, 20, 30, 50]
+      return (cat.maxLevel as number) < 50 ? levelsDesc(1, 10, 20, 25, 30) : levelsDesc(1, 10, 20, 30, 50)
     case 2:
-      if (cat.evol4Req || (cat.maxLevel as number) >= 60) return [30, 40, 50, 60, 70]
-      if (cat.evolReq) return [30, 35, 40, 45, 50]
-      return [20, 30, 40, 45, 50]
+      if (cat.evol4Req || (cat.maxLevel as number) >= 60) return levelsDesc(30, 40, 50, 60, 70)
+      if (cat.evolReq) return levelsDesc(30, 35, 40, 45, 50)
+      return levelsDesc(20, 30, 40, 45, 50)
     default:
-      return (cat.maxLevel as number) < 50 ? [10, 15, 20, 25, 30] : [10, 20, 30, 40, 50]
+      return (cat.maxLevel as number) < 50 ? levelsDesc(10, 15, 20, 25, 30) : levelsDesc(10, 20, 30, 40, 50)
   }
 }
 

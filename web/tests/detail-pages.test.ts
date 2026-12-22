@@ -66,9 +66,14 @@ describe('cat detail helpers', () => {
     const cats = await loadAllCats()
     const cat = cats.find(c => c.forms.length >= 3) as Cat
     expect(defaultDetailedLevels(cat, cat.forms[0]).length).toBe(5)
+    const third = defaultDetailedLevels(cat, cat.forms[2])
+    expect(third).toHaveLength(5)
+    expect(third).toEqual([...third].sort((a, b) => b - a))
     const superCat = cats.find(c => catHasSuperTalents(c))
     expect(superCat).toBeTruthy()
-    expect(defaultDetailedLevels(superCat!, superCat!.forms[2], true)[0]).toBe(60)
+    const superLevels = defaultDetailedLevels(superCat!, superCat!.forms[2], true)
+    expect(superLevels[0]).toBe(80)
+    expect(superLevels).toEqual([...superLevels].sort((a, b) => b - a))
   })
 
   it('builds talent info and cost tables with interactive totals', async () => {

@@ -41,6 +41,10 @@ test('cat detail: form tabs switch stats in place and survive reload on mobile',
   await expect(page.locator('#form-2')).toBeVisible()
   await expect(page.locator('#form-0')).toBeHidden()
   await expect(page.locator('#form-2 h2')).toContainText('三階')
+  const levelValues = await page.locator('#form-2 .level-input').evaluateAll(els =>
+    els.map(el => Number((el as HTMLInputElement).value)),
+  )
+  expect(levelValues).toEqual([...levelValues].sort((a, b) => b - a))
   await expect(page).toHaveURL(/form=3/)
 
   await page.reload()

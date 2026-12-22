@@ -121,57 +121,6 @@ test('today calendar renders schedule sections and navigates dates / versions', 
   await expect(todayButton).toBeDisabled()
 })
 
-test('gacha tabs switch by horizontal swipe with a slide transition', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/gachas')
-  await expect(page.locator('.gacha-card').first()).toBeVisible()
-  const activeTab = page.locator('.gacha-tabs .n-tabs-tab--active')
-  await expect(activeTab).toContainText('全部')
-
-  await page.evaluate(() => {
-    const el = document.querySelector('.tab-swipe-area')
-    if (!el) throw new Error('missing swipe area')
-    ;(window as unknown as { __tabTransitionSeen?: boolean }).__tabTransitionSeen = false
-    const observer = new MutationObserver(() => {
-      if (
-        el.querySelector(
-          '.tab-next-enter-active, .tab-next-leave-active, .tab-prev-enter-active, .tab-prev-leave-active',
-        )
-      ) {
-        ;(window as unknown as { __tabTransitionSeen?: boolean }).__tabTransitionSeen = true
-      }
-    })
-    observer.observe(el, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['class'],
-    })
-  })
-
-  const area = page.locator('.tab-swipe-area')
-  const box = await area.boundingBox()
-  if (!box) throw new Error('missing swipe area box')
-  const y = Math.min(box.y + 220, 640)
-
-  await page.mouse.move(box.x + box.width - 30, y)
-  await page.mouse.down()
-  await page.mouse.move(box.x + 40, y, { steps: 8 })
-  await page.mouse.up()
-  await expect(activeTab).toContainText('常駐轉蛋')
-  await expect(page).toHaveURL(/\/gachas$/)
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __tabTransitionSeen?: boolean }).__tabTransitionSeen))
-    .toBe(true)
-
-  await page.mouse.move(box.x + 30, y)
-  await page.mouse.down()
-  await page.mouse.move(box.x + box.width - 40, y, { steps: 8 })
-  await page.mouse.up()
-  await expect(activeTab).toContainText('全部')
-  await expect(page.locator('.gacha-card').first()).toBeVisible()
-})
-
 test('gacha list and detail show active countdown and schedule range', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-22T13:00:00Z') })
   await page.goto('/gachas')

@@ -1,4 +1,8 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import externalImageMap from '@/data/externalImages.json'
 import { optImage, optSrcset } from '@/lib/images'
 
 describe('optimized image URLs', () => {
@@ -22,6 +26,19 @@ describe('optimized image URLs', () => {
     expect(optImage('/uni.png')).toBe('/uni.png')
     expect(optImage('/img/icon.svg')).toBe('/img/icon.svg')
     expect(optImage('')).toBe('')
+  })
+
+  it('rewrites mirrored third-party artwork to the local WebP copy', () => {
+    expect(optImage('https://i.imgur.com/561Pb57.png')).toBe('/ext-img/v1/9c5d4044862fe17b.webp')
+    expect(optSrcset('https://i.imgur.com/561Pb57.png')).toBe('')
+    const publicRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public')
+    const entries = Object.entries(externalImageMap)
+    expect(entries.length).toBeGreaterThan(0)
+    for (const [url, local] of entries) {
+      expect(url).toMatch(/^https?:\/\//)
+      expect(local).toMatch(/^\/ext-img\/v1\/[0-9a-f]{16}\.webp$/)
+      expect(fs.existsSync(path.join(publicRoot, local))).toBe(true)
+    }
   })
 
   it('builds responsive srcset only for local PNGs', () => {

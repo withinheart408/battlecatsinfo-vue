@@ -133,6 +133,55 @@ for (const sub of ['gacha', 'collab']) {
   log(`attached history to ${enriched} gacha index entries`)
 }
 
+// 2b. Rewrite third-party artwork URLs (imgur / meee / bahamut) to the local
+// WebP mirror so slow or blocked external hosts can never leave images blank.
+{
+  const manifestPath = path.join(webDir, 'src', 'data', 'externalImages.json')
+  let imageMap = {}
+  if (fs.existsSync(manifestPath)) {
+    imageMap = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  } else {
+    log('[WARN] src/data/externalImages.json is missing; external images will not be mirrored')
+  }
+  const missing = new Set()
+  let replaced = 0
+  const isExternalImage = value =>
+    typeof value === 'string' &&
+    /^https?:\/\//.test(value) &&
+    /\.(png|jpe?g|gif|webp)(\?|#|$)/i.test(value)
+  const rewriteUrls = node => {
+    if (Array.isArray(node)) return node.map(rewriteUrls)
+    if (node && typeof node === 'object') {
+      for (const key of Object.keys(node)) node[key] = rewriteUrls(node[key])
+      return node
+    }
+    if (!isExternalImage(node)) return node
+    const local = imageMap[node]
+    if (local) {
+      replaced++
+      return local
+    }
+    missing.add(node)
+    return node
+  }
+  const targets = [
+    path.join(publicData, 'gachas.json'),
+    path.join(publicData, 'collabs.json'),
+    ...fs.readdirSync(path.join(publicData, 'gacha')).filter(n => n.endsWith('.json')).map(n => path.join(publicData, 'gacha', n)),
+    ...fs.readdirSync(path.join(publicData, 'collab')).filter(n => n.endsWith('.json')).map(n => path.join(publicData, 'collab', n)),
+  ]
+  for (const target of targets) {
+    if (!fs.existsSync(target)) continue
+    const data = rewriteUrls(JSON.parse(fs.readFileSync(target, 'utf8')))
+    fs.writeFileSync(target, JSON.stringify(data), 'utf8')
+  }
+  if (replaced > 0) log(`rewrote ${replaced} external image URL(s) to /ext-img/v1 mirror`)
+  if (missing.size > 0) {
+    log(`[WARN] ${missing.size} external image URL(s) are not mirrored — run "npm run mirror-images":`)
+    for (const url of [...missing].slice(0, 20)) log(`  ${url}`)
+  }
+}
+
 // Stage category lists are compile-time choices in the legacy templates
 // (stage.html / stage2.html / stage3.html). Export them for the Vue stage view.
 {

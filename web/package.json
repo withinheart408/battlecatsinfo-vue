@@ -7,6 +7,7 @@
   "description": "Vue 3 + Vite rewrite of the battlecatsinfo front-end",
   "scripts": {
     "data": "node scripts/build-data.mjs",
+    "mirror-images": "python scripts/mirror-external-images.py",
     "lint": "eslint .",
     "predev": "node scripts/build-data.mjs --if-missing",
     "dev": "vite",

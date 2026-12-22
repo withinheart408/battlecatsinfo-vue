@@ -210,3 +210,61 @@ test('gacha list and detail show active countdown and schedule range', async ({ 
   await expect(countdown).toContainText('後結束')
   await expect(countdown).toContainText('2026/12/14 11:00 – 2026/12/28 10:59')
 })
+
+test('gacha and collab artwork is mirrored locally and never requests external image hosts', async ({ page }) => {
+  const externalRequests: string[] = []
+  page.on('request', req => {
+    const url = req.url()
+    if (/^https?:\/\//.test(url) && !url.startsWith('http://127.0.0.1:5190/')) externalRequests.push(url)
+  })
+
+  for (const [path, cardSelector] of [
+    ['/gachas', '.gacha-card'],
+    ['/collabs', '.collab-card'],
+  ] as const) {
+    await page.goto(path)
+    const cards = page.locator(cardSelector)
+    await expect(cards.first()).toBeVisible()
+    const srcs = await cards.locator('img').evaluateAll(imgs => imgs.map(img => img.getAttribute('src') ?? ''))
+    expect(srcs.length).toBeGreaterThan(20)
+    expect(srcs.every(src => src.startsWith('/ext-img/v1/') || src.startsWith('/img-opt/v2/'))).toBe(true)
+    expect(srcs.filter(src => src.startsWith('/ext-img/v1/')).length).toBeGreaterThan(20)
+
+    await page.evaluate(async () => {
+      const step = Math.max(400, Math.floor(window.innerHeight * 0.7))
+      for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+        window.scrollTo(0, y)
+        await new Promise(resolve => setTimeout(resolve, 80))
+      }
+      window.scrollTo(0, document.documentElement.scrollHeight)
+    })
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const imgs = [...document.images].filter(img => img.getAttribute('src')?.startsWith('/ext-img/v1/'))
+          return { total: imgs.length, broken: imgs.filter(img => !img.complete || img.naturalWidth === 0).length }
+        }),
+      )
+      .toMatchObject({ broken: 0 })
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => [...document.images].filter(img => img.getAttribute('src')?.startsWith('/ext-img/v1/')).length,
+        ),
+      )
+      .toBeGreaterThan(20)
+  }
+
+  for (const [path, bannerSelector] of [
+    ['/gachas/Xmas_Gals', '.banner img'],
+    ['/collabs/Demon_Slayer__Kimetsu_No_Yaiba', '.collab-banner'],
+  ] as const) {
+    await page.goto(path)
+    const banner = page.locator(bannerSelector)
+    await expect(banner).toBeVisible()
+    await expect(banner).toHaveAttribute('src', /^\/ext-img\/v1\/[0-9a-f]{16}\.webp$/)
+    await expect.poll(() => banner.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  }
+
+  expect(externalRequests).toEqual([])
+})

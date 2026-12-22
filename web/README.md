@@ -17,6 +17,7 @@
 ```
 web/
 ├─ scripts/build-data.mjs   从旧站构建产物生成 SPA 所需的数据与代码
+├─ scripts/mirror-external-images.py  把外部图床图片镜像为本地 WebP（public/ext-img/v1）并生成对照表
 ├─ scripts/optimize-images.py  把旧站 PNG 批量转 WebP，并生成 160/320/640 宽度变体
 ├─ public/                  图标、manifest、以及生成的 data/（git 忽略）
 ├─ src/
@@ -76,6 +77,15 @@ web/
 - `web/scripts/build-data.mjs` 會把每個轉蛋詳情 JSON 的 `pool.history` 附加到 `gachas.json` 索引，讓一覽頁不必逐一抓詳情。
 - `src/lib/gachaSchedule.ts` 解析 `history` 的日期區間（支援省略結束年份/月份、`~`/`～`、括號內時間、`凌晨`/`晚上`、`結束時間為24:00`、無時間視為 UTC+8 當日 00:00–23:59:59），選出進行中 → 即將開始 → 最近已結束；一覽頁卡片與詳情頁只顯示進行中與即將開始，每秒更新倒數。
 - 上游 `history` 尚未收錄當期檔期時，可在 `src/data/gachaScheduleOverrides.ts` 用 slug 補上 ISO 時間（例如 `Xmas_Gals` 的 2026 聖誕檔）；與 `history` 同起訖會自動去重。上游收錄後刪除對應 override，避免污染上游 `data/pools.json` 造成同步衝突。
+
+### 外部圖床鏡像
+
+`gachas.json`、`gacha/*.json`、`collabs.json`、`collab/*.json` 中有部分封面與縮圖指向 `i.imgur.com`、`i.meee.com.tw`、`truth.bahamut.com.tw`，部分網絡環境會一直卡住或直接失敗，導致卡片圖片永遠空白。這些圖片統一鏡像到本站：
+
+- `scripts/mirror-external-images.py` 掃描資料中的外部圖片 URL，經本地代理下載原圖快取到 `.cache/external-images/`（git 忽略），轉成 WebP 寫入 `public/ext-img/v1/<sha1[:16]>.webp`，並維護 `src/data/externalImages.json`（原始 URL → 本地路徑）。
+- `build-data.mjs` 建資料時會把上述 JSON 裡的外部圖片 URL 改寫成本地 `/ext-img/v1/...webp`；`src/lib/images.ts` 的 `optImage` 也會查同一份對照表作後備。
+- 上游同步後若出現新的外部圖片，`build-data` 會列出未鏡像的 URL；執行 `npm run mirror-images`（默認走 `http://127.0.0.1:7897`，可加 `--proxy` / `--no-proxy`）再重新建資料即可。鏡像產物與對照表都在 git 中，部署時隨 `web/dist` 一起發布。
+- nginx 對 `/ext-img/` 設長期 immutable 緩存（檔名帶 URL 雜湊）；本地 dev/preview 直接由 `public/ext-img/` 提供。
 
 ## 开发与构建
 

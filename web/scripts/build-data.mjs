@@ -113,6 +113,26 @@ for (const sub of ['gacha', 'collab']) {
   }
 }
 
+// The gacha index exported by the legacy site omits history; attach it so the
+// list page can show the same countdown as each detail page without fetching
+// every detail JSON upfront.
+{
+  const indexPath = path.join(publicData, 'gachas.json')
+  const index = JSON.parse(fs.readFileSync(indexPath, 'utf8'))
+  let enriched = 0
+  for (const gacha of index.gachas ?? []) {
+    const detailPath = path.join(publicData, 'gacha', `${gacha.slug}.json`)
+    if (!fs.existsSync(detailPath)) continue
+    const detail = JSON.parse(fs.readFileSync(detailPath, 'utf8'))
+    if (Array.isArray(detail.pool?.history) && detail.pool.history.length > 0) {
+      gacha.history = detail.pool.history
+      enriched++
+    }
+  }
+  fs.writeFileSync(indexPath, JSON.stringify(index), 'utf8')
+  log(`attached history to ${enriched} gacha index entries`)
+}
+
 // Stage category lists are compile-time choices in the legacy templates
 // (stage.html / stage2.html / stage3.html). Export them for the Vue stage view.
 {

@@ -1,5 +1,5 @@
 // Integration tests: mount the real router + views against public/data.
-import { describe, expect, it, beforeEach } from 'vitest'
+import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
@@ -165,7 +165,29 @@ describe('views smoke', () => {
       const { wrapper } = await mountAt(path)
       const srcs = wrapper.findAll('img').map(i => i.attributes('src') ?? '')
       expect(srcs.filter(s => s.startsWith('/img/')), path).toEqual([])
-      expect(srcs.some(s => s.startsWith('/img-opt/v2/')), path).toBe(true)
+      // /today only renders icons for timed events that are current at the real
+      // clock time; late at night it can legitimately have no images at all.
+      if (path !== '/today') expect(srcs.some(s => s.startsWith('/img-opt/v2/')), path).toBe(true)
+    }
+  })
+
+  it('gacha countdown: list and detail show the active schedule', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-22T21:00:00+08:00'))
+    try {
+      const list = await mountAt('/gachas')
+      expect(list.wrapper.find('.gacha-countdown-chip.is-active').exists()).toBe(true)
+      expect(list.wrapper.text()).toContain('活動倒數 5 天 13 小時')
+
+      const detail = await mountAt('/gachas/Xmas_Gals')
+      const box = detail.wrapper.find('.gacha-countdown.is-active')
+      expect(box.exists()).toBe(true)
+      expect(box.text()).toContain('活動倒數')
+      expect(box.text()).toContain('5 天 13 小時 59 分 59 秒')
+      expect(box.text()).toContain('後結束')
+      expect(box.text()).toContain('2026/12/14 11:00 – 2026/12/28 10:59')
+    } finally {
+      vi.useRealTimers()
     }
   })
 

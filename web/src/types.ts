@@ -10,6 +10,7 @@ export interface GachaIndexItem {
   height: number | string
   type: 'normal' | 'rare' | 'event' | 'category' | string
   collab: boolean
+  history?: string[]
 }
 
 export interface CollabNavItem {

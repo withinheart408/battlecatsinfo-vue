@@ -1,8 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { NAlert, NButton, NSpin, NTag } from '@/ui'
 import { useCatalogStore } from '@/stores/catalog'
+import {
+  buildGachaPeriods,
+  formatGachaCountdown,
+  formatGachaPeriodRange,
+  pickGachaSchedule,
+} from '@/lib/gachaSchedule'
 import { optImage, optSrcset } from '@/lib/images'
 import type { GachaDetailData } from '@/types'
 
@@ -17,6 +23,13 @@ const loadError = ref('')
 const slug = computed(() => String(route.params.slug ?? ''))
 const pool = computed(() => detail.value?.pool)
 const data = computed<any>(() => detail.value?.data ?? {})
+const now = ref(Date.now())
+let timer: ReturnType<typeof setInterval> | undefined
+
+const periods = computed(() =>
+  pool.value ? buildGachaPeriods(slug.value, pool.value.history) : [],
+)
+const schedule = computed(() => pickGachaSchedule(periods.value, now.value))
 
 const collabLink = computed<{ name: string; to: string } | null>(() => {
   const c = pool.value?.collab
@@ -44,6 +57,16 @@ async function load(s: string) {
 }
 
 watch(slug, s => { void load(s) }, { immediate: true })
+
+onMounted(() => {
+  timer = setInterval(() => {
+    now.value = Date.now()
+  }, 1000)
+})
+
+onBeforeUnmount(() => {
+  if (timer) clearInterval(timer)
+})
 </script>
 
 <template>
@@ -77,6 +100,20 @@ watch(slug, s => { void load(s) }, { immediate: true })
         </p>
         <div class="banner">
           <img :src="optImage(pool.img)" :srcset="optSrcset(pool.img) || undefined" sizes="(max-width: 860px) 100vw, 860px" :alt="pool.tw_name || detail.slug" :width="detail.width" :height="detail.height" />
+        </div>
+        <div
+          v-if="schedule && schedule.status !== 'ended'"
+          class="gacha-countdown"
+          :class="`is-${schedule.status}`"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="countdown-tag">{{ schedule.status === 'active' ? '活動倒數' : '即將開始' }}</span>
+          <strong class="countdown-time">
+            {{ formatGachaCountdown(schedule.status === 'active' ? schedule.end - now : schedule.start - now, true) }}
+          </strong>
+          <span class="countdown-unit">{{ schedule.status === 'active' ? '後結束' : '後開始' }}</span>
+          <span class="countdown-range">{{ formatGachaPeriodRange(schedule.start, schedule.end) }}</span>
         </div>
       </header>
 
@@ -363,6 +400,63 @@ watch(slug, s => { void load(s) }, { immediate: true })
   width: min(100%, 860px);
   height: auto;
   border-radius: var(--radius);
+}
+
+.gacha-countdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35rem 0.55rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.85rem auto 0;
+  padding: 0.55rem 0.95rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.gacha-countdown.is-upcoming {
+  border-color: rgba(217, 119, 6, 0.4);
+  background: rgba(217, 119, 6, 0.12);
+}
+
+.countdown-tag {
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.gacha-countdown.is-upcoming .countdown-tag {
+  background: #b45309;
+  color: #fff;
+}
+
+.countdown-time {
+  color: var(--accent-strong);
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.gacha-countdown.is-upcoming .countdown-time {
+  color: var(--warn);
+}
+
+.countdown-unit {
+  color: var(--text-dim);
+  font-size: 0.86rem;
+}
+
+.countdown-range {
+  width: 100%;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .gacha-section {

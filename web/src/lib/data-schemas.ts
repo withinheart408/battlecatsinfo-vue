@@ -185,6 +185,7 @@ export const GachaIndexSchema = v.looseObject({
       height: v.union([v.number(), v.string()]),
       type: v.string(),
       collab: v.boolean(),
+      history: v.optional(v.array(v.string())),
     }),
   ),
 })

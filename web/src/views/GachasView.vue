@@ -1,10 +1,23 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { NAlert, NEmpty, NInput, NSpin, NTabPane, NTabs, NTag } from '@/ui'
 import { useCatalogStore } from '@/stores/catalog'
+import {
+  buildGachaPeriods,
+  formatGachaCountdown,
+  pickGachaSchedule,
+  type GachaPeriod,
+  type GachaScheduleState,
+} from '@/lib/gachaSchedule'
 import { optImage } from '@/lib/images'
 import type { GachaIndexItem } from '@/types'
+
+interface GachaCardEntry {
+  item: GachaIndexItem
+  periods: GachaPeriod[]
+  schedule: GachaScheduleState | null
+}
 
 type TabKey = 'all' | 'normal' | 'event' | 'rare' | 'category' | 'collab'
 
@@ -23,8 +36,16 @@ const loading = ref(true)
 const loadError = ref('')
 const tab = ref<TabKey>('all')
 const keyword = ref('')
+const now = ref(Date.now())
+let timer: ReturnType<typeof setInterval> | undefined
 
 const items = computed<GachaIndexItem[]>(() => catalog.gachas ?? [])
+const cards = computed(() =>
+  items.value.map(item => ({
+    item,
+    periods: buildGachaPeriods(item.slug, item.history),
+  })),
+)
 
 function inTab(item: GachaIndexItem, t: TabKey): boolean {
   if (t === 'all') return true
@@ -36,15 +57,17 @@ function tabCount(t: TabKey): number {
   return items.value.filter(i => inTab(i, t)).length
 }
 
-const filtered = computed<GachaIndexItem[]>(() => {
+const filtered = computed<GachaCardEntry[]>(() => {
   const q = keyword.value.trim().toLowerCase()
-  return items.value.filter((item) => {
-    if (!inTab(item, tab.value)) return false
-    if (!q) return true
-    return [item.name, item.jp_name, item.en_name, item.slug]
-      .filter(Boolean)
-      .some(v => String(v).toLowerCase().includes(q))
-  })
+  return cards.value
+    .filter(({ item }) => {
+      if (!inTab(item, tab.value)) return false
+      if (!q) return true
+      return [item.name, item.jp_name, item.en_name, item.slug]
+        .filter(Boolean)
+        .some(v => String(v).toLowerCase().includes(q))
+    })
+    .map(card => ({ ...card, schedule: pickGachaSchedule(card.periods, now.value) }))
 })
 
 function typeLabel(type: string): string {
@@ -58,6 +81,9 @@ function typeLabel(type: string): string {
 }
 
 onMounted(async () => {
+  timer = setInterval(() => {
+    now.value = Date.now()
+  }, 1000)
   try {
     await catalog.ensureGachas()
   } catch (ex) {
@@ -65,6 +91,10 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+})
+
+onBeforeUnmount(() => {
+  if (timer) clearInterval(timer)
 })
 </script>
 
@@ -113,21 +143,33 @@ onMounted(async () => {
 
       <div v-else class="gacha-grid">
         <RouterLink
-          v-for="(g, i) in filtered"
-          :key="`${g.slug}-${i}`"
-          :to="{ name: 'gacha-detail', params: { slug: g.slug } }"
+          v-for="(entry, i) in filtered"
+          :key="`${entry.item.slug}-${i}`"
+          :to="{ name: 'gacha-detail', params: { slug: entry.item.slug } }"
           class="gacha-card panel"
         >
           <div class="gacha-thumb">
-            <img :src="optImage(g.img)" :alt="g.name" loading="lazy" />
+            <img :src="optImage(entry.item.img)" :alt="entry.item.name" loading="lazy" />
           </div>
           <div class="gacha-meta">
-            <strong class="gacha-name">{{ g.name }}</strong>
-            <span v-if="g.jp_name && g.jp_name !== g.name" class="gacha-sub">{{ g.jp_name }}</span>
-            <span v-if="g.en_name && g.en_name !== g.name && g.en_name !== g.jp_name" class="gacha-sub">{{ g.en_name }}</span>
+            <strong class="gacha-name">{{ entry.item.name }}</strong>
+            <span v-if="entry.item.jp_name && entry.item.jp_name !== entry.item.name" class="gacha-sub">{{ entry.item.jp_name }}</span>
+            <span v-if="entry.item.en_name && entry.item.en_name !== entry.item.name && entry.item.en_name !== entry.item.jp_name" class="gacha-sub">{{ entry.item.en_name }}</span>
             <span class="gacha-tags">
-              <NTag size="tiny" :bordered="false">{{ typeLabel(g.type) }}</NTag>
-              <NTag v-if="g.collab" size="tiny" type="primary" :bordered="false">合作</NTag>
+              <NTag size="tiny" :bordered="false">{{ typeLabel(entry.item.type) }}</NTag>
+              <NTag v-if="entry.item.collab" size="tiny" type="primary" :bordered="false">合作</NTag>
+            </span>
+            <span
+              v-if="entry.schedule && entry.schedule.status !== 'ended'"
+              class="gacha-countdown-chip"
+              :class="`is-${entry.schedule.status}`"
+            >
+              <template v-if="entry.schedule.status === 'active'">
+                活動倒數 {{ formatGachaCountdown(entry.schedule.end - now) }}
+              </template>
+              <template v-else>
+                {{ formatGachaCountdown(entry.schedule.start - now) }} 後開始
+              </template>
             </span>
           </div>
         </RouterLink>
@@ -208,5 +250,23 @@ onMounted(async () => {
   display: flex;
   gap: 0.3rem;
   margin-top: 0.35rem;
+}
+
+.gacha-countdown-chip {
+  align-self: flex-start;
+  margin-top: 0.4rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.gacha-countdown-chip.is-upcoming {
+  background: rgba(217, 119, 6, 0.14);
+  color: var(--warn);
 }
 </style>

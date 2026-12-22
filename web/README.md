@@ -23,7 +23,7 @@ web/
 │  ├─ components/           顶栏、底栏、筛选芯片组、分页条、即时搜索框，以及 detail/ 详情页表格与能力组件
 │  ├─ domain/               旧站数据层适配：common.mjs（fetch 版 shim）+ 生成的 unit/search
 │  ├─ generated/            旧站 parser.js 与 options.json（生成物，git 忽略）
-│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts / stageDetail.ts / stageSearch.ts）、比较指标（compareMetrics.ts）、猫咪列表过滤（catListFilter.ts）、猫咪详情（catDetail.ts）、敌人详情（enemyDetail.ts）、今日活动日历数据规则（todayEvents.ts）、数据校验（data-schemas.ts）、即时搜索（liveSearch.ts）、优化图片 URL（images.ts）
+│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts / stageDetail.ts / stageSearch.ts）、比较指标（compareMetrics.ts）、猫咪列表过滤（catListFilter.ts）、猫咪详情（catDetail.ts）、敌人详情（enemyDetail.ts）、今日活动日历数据规则（todayEvents.ts）、转蛋活动倒计时（gachaSchedule.ts）、数据校验（data-schemas.ts）、即时搜索（liveSearch.ts）、优化图片 URL（images.ts）
 │  ├─ stores/               catalog（数据）、prefs（主题/语言/收藏/宝物等偏好）
 │  ├─ router/               路由表
 │  ├─ ui/                   Naive UI 具名导出与明暗主题 themeOverrides
@@ -43,8 +43,8 @@ web/
 | `/enemy`（别名 `/enemy.html`） | 敵人詳細：倍率即時計算、屬性/能力（含連續攻擊、惡魔盾等互動切換）、出現關卡分組彈窗與外部工具 |
 | `/translator`（别名 `/translator.html`） | 翻譯工具（繁中/簡中/日文對照，含貓咪、敵人、關卡、道具、獎章等詞條） |
 | `/combos`（别名 `/combos.html`） | 貓咪聯組一覽 |
-| `/gachas`（别名 `/gachas.html`） | 轉蛋一覽（依常駐/活動/稀有/分類/合作分頁 + 關鍵字） |
-| `/gachas/:slug` | 轉蛋詳細（分類、一般、稀有、活動等不同格式） |
+| `/gachas`（别名 `/gachas.html`） | 轉蛋一覽（依常駐/活動/稀有/分類/合作分頁 + 關鍵字；卡片顯示進行中／即將開始活動倒數） |
+| `/gachas/:slug` | 轉蛋詳細（分類、一般、稀有、活動等不同格式；頂部顯示活動倒數與檔期區間） |
 | `/collabs`（别名 `/collabs.html`） | 合作活動一覽 + 合作活動史 |
 | `/collabs/:slug` | 合作活動詳細（轉蛋、角色、敵人、關卡、連結） |
 | `/stage`（别名 `/stage.html`） | 關卡資訊：分類/地圖/關卡選擇器、星數倍率、出現條件、獎勵/素材/時間獎勵、EX 關卡、敵人表、固定編成與提示彈窗、名稱搜尋、進階篩選 |
@@ -63,6 +63,12 @@ web/
 ### 今日活動日曆資料規則
 
 `src/lib/todayEvents.ts` 以純函式把舊站 `template/html/schedule.html` 的固定日程規則結構化（月份關卡、寶物嘉年華與水曜貓咪日、道具／貓薄荷關卡時段、漩渦／雙渦、極難／超極難／大降臨、狂亂與狂亂祭、小小貓／EX／洗腦貓開眼、大亂鬥、貓咪券與經驗值關卡，以及約略的季節活動）；`views/TodayView.vue` 只負責呈現。不定期活動（貓咪塔、超生命體強襲、降臨祭、合作等）不在規則內，需從「舊版網站」查看完整關卡表。上游若更新 `template/html/schedule.html`，需同步核對 `todayEvents.ts` 並補測 `tests/today-events.test.ts`。
+
+### 轉蛋活動倒數資料規則
+
+- `web/scripts/build-data.mjs` 會把每個轉蛋詳情 JSON 的 `pool.history` 附加到 `gachas.json` 索引，讓一覽頁不必逐一抓詳情。
+- `src/lib/gachaSchedule.ts` 解析 `history` 的日期區間（支援省略結束年份/月份、`~`/`～`、括號內時間、`凌晨`/`晚上`、`結束時間為24:00`、無時間視為 UTC+8 當日 00:00–23:59:59），選出進行中 → 即將開始 → 最近已結束；一覽頁卡片與詳情頁只顯示進行中與即將開始，每秒更新倒數。
+- 上游 `history` 尚未收錄當期檔期時，可在 `src/data/gachaScheduleOverrides.ts` 用 slug 補上 ISO 時間（例如 `Xmas_Gals` 的 2026 聖誕檔）；與 `history` 同起訖會自動去重。上游收錄後刪除對應 override，避免污染上游 `data/pools.json` 造成同步衝突。
 
 ## 开发与构建
 

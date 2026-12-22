@@ -66,5 +66,6 @@ npm run e2e --prefix web
 - **数据层 shim**：`template/js/common.mjs` 的公共导出（如 `getCombinations`）变化时同步 `web/src/domain/common.mjs`；shim 的 `fetchJson` 每次返回 `structuredClone` 副本，因为旧 `Cat`/`loadCat` 会原地把 `talents` 字符串改成 `Int16Array`，共享缓存对象会让第二次加载崩溃。
 - **详情页逻辑**：旧站 `template/js/unit.js`、`enemy.js`、`cat_stat_table.mjs`、`enemy_stat_table.mjs` 的详情计算已移植到 `web/src/lib/catDetail.ts`、`enemyDetail.ts`（视图在 `views/CatDetailView.vue`、`EnemyDetailView.vue`）。上游调整详情字段、标签对应（例如攻击周期 `attackF` 与攻击间隔 `tba` 的顺序）或新增能力类型时，对照旧站同步更新并跑 `tests/detail-pages.test.ts`、`tests/views.test.ts`。
 - **今日活動日曆規則**：`web/src/lib/todayEvents.ts` 是舊站 `template/html/schedule.html` 固定日程的結構化移植（含月份關卡、寶物嘉年華時段、道具／貓薄荷／漩渦／降臨／狂亂／開眼／大亂鬥／貓咪券／經驗值等）。上游若修改 `schedule.html` 的日期表、時段、關卡或獎勵 id，要對照更新規則並跑 `tests/today-events.test.ts`（已覆蓋全年日期）；不固定活動仍只連到舊站完整關卡表。
+- **轉蛋檔期與倒數**：`web/src/lib/gachaSchedule.ts` 解析 `pool.history` 的日期區間，`build-data.mjs` 會把它附加回 `gachas.json` 索引（上游 `js/gacha.js` 的索引原本不帶 `history`）。若上游補上當期 `history`，可刪除 `web/src/data/gachaScheduleOverrides.ts` 裡同檔期的本地 override（同起訖會自動去重，重複也無害）。上游若調整 `history` 文案格式，請更新解析器並補 `tests/gacha-schedule.test.ts`。
 - **旧站生成器**：`web/scripts/build-data.mjs` 依赖 `_out/` 的文件名和 `_out/parser.js` UMD 包装；上游若改输出布局需改这里。
 - **图片目录**：上游 `img/` 在独立仓库，缺图由 nginx 回源 GitHub Pages 并缓存；发版前可用 `web/scripts/optimize-images.py` 增补 WebP 并升 `IMG_OPT_PREFIX`（当前 `v2`）。

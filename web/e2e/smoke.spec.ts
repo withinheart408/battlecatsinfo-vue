@@ -120,3 +120,17 @@ test('today calendar renders schedule sections and navigates dates / versions', 
   await todayButton.click()
   await expect(todayButton).toBeDisabled()
 })
+
+test('gacha list and detail show active countdown and schedule range', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-22T13:00:00Z') })
+  await page.goto('/gachas')
+  const chip = page.locator('.gacha-countdown-chip.is-active').first()
+  await expect(chip).toContainText('活動倒數')
+  await expect(chip).toContainText('5 天 13 小時')
+
+  await page.goto('/gachas/Xmas_Gals')
+  const countdown = page.locator('.gacha-countdown.is-active')
+  await expect(countdown).toContainText('活動倒數')
+  await expect(countdown).toContainText('後結束')
+  await expect(countdown).toContainText('2026/12/14 11:00 – 2026/12/28 10:59')
+})

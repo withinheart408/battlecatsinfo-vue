@@ -80,7 +80,8 @@ describe('compare view', () => {
     const { wrapper, router } = await mountAt('/compare?targets=0,1')
     expect(wrapper.findAll('.cat-head')).toHaveLength(2)
     expect(router.currentRoute.value.query.forms).toBe('0-2,1-2')
-    expect(wrapper.text()).toContain('第三型態')
+    expect(wrapper.findAll('.cat-sub').map(n => n.text())).toEqual(['#0', '#1'])
+    expect(wrapper.text()).not.toContain('第三型態')
   })
 
   it('recalculates stats when the level changes and removes entries', async () => {

@@ -399,7 +399,7 @@ onMounted(async () => {
                     />
                   </a>
                   <div class="cat-name">{{ entry.form.name || entry.form.jpName }}</div>
-                  <div class="cat-sub">#{{ entry.cat.id }} · {{ formLabel(entry.formIndex) }}</div>
+                  <div class="cat-sub">#{{ entry.cat.id }}</div>
                   <div v-if="entry.traits.length" class="cat-traits" aria-label="攻擊對象">
                     <img
                       v-for="trait in entry.traits"

@@ -68,14 +68,14 @@ describe('compare metrics', () => {
     const tankBoost = computeAbilityBoost(tank)
     expect(names(tankBoost.hpAbilities)).toEqual(['耐打'])
     expect(names(tankBoost.atkAbilities)).toEqual(['大傷'])
-    expect(tankBoost).toMatchObject({ hp: 448000, atk: 384000, dps: 36341 })
+    expect(tankBoost).toMatchObject({ hp: 448000, atk: 384000, dps: 36340 })
 
     const plain = cats[0].forms[0].clone()
     plain.level = 60
     expect(computeAbilityBoost(plain)).toMatchObject({
       hp: plain.hp,
       atk: plain.atkm,
-      dps: Math.round(plain.dps),
+      dps: Math.floor(plain.dps),
       hpAbilities: [],
       atkAbilities: [],
     })
@@ -93,20 +93,20 @@ describe('compare metrics', () => {
     const island = computeAbilityBoost(level(6, 2))
     expect(names(island.hpAbilities)).toEqual(['善攻'])
     expect(names(island.atkAbilities)).toEqual(['善攻', '暴擊'])
-    expect(island).toMatchObject({ hp: 112000, atk: 41472, dps: 11972 })
+    expect(island).toMatchObject({ hp: 112000, atk: 41472, dps: 11971 })
 
     // 超級偶像萌貓：無目標屬性，只有暴擊 + 小波動。
     const idol = computeAbilityBoost(level(16, 2))
     expect(names(idol.hpAbilities)).toEqual([])
     expect(names(idol.atkAbilities)).toEqual(['暴擊', '小波動'])
-    expect(idol).toMatchObject({ atk: 25920, dps: 3674 })
+    expect(idol).toMatchObject({ atk: 25920, dps: 3673 })
     expect(idol.hp).toBe(level(16, 2).hp)
 
     // 狂亂噁心貓：只有波動。
     const waveOnly = computeAbilityBoost(level(94, 0))
     expect(names(waveOnly.hpAbilities)).toEqual([])
     expect(names(waveOnly.atkAbilities)).toEqual(['波動'])
-    expect(waveOnly).toMatchObject({ atk: 14040, dps: 3370 })
+    expect(waveOnly).toMatchObject({ atk: 14040, dps: 3369 })
 
     // 火舞貓：善攻 + 增攻（50% 血以下 ×2）。
     const dancer = computeAbilityBoost(level(70, 2))
@@ -126,6 +126,21 @@ describe('compare metrics', () => {
     expect(names(eva.atkAbilities)).toEqual(['使徒'])
     expect(eva.hp).toBeGreaterThan(level(402, 0).hp)
     expect(eva.atk).toBeGreaterThan(level(402, 0).atkm)
+  })
+
+  it('matches the legacy site combination values and floors DPS like formatDPS', async () => {
+    const cats = await loadAllCats()
+    const form = cats[718].forms[1].clone()
+    form.level = 50
+    const boost = computeAbilityBoost(form)
+    expect(names(boost.hpAbilities)).toEqual(['耐打', '超生命體'])
+    expect(names(boost.atkAbilities)).toEqual(['超生命體'])
+    // 老站 Lv50：HP 超生命體・耐打 169,714；攻擊力 超生命體 3,888×3 段 = 11,664；DPS 超生命體 4,068（floor）。
+    expect(boost).toMatchObject({ hp: 169714, atk: 11664, dps: 4068 })
+    const rows = buildValueRows('F')
+    const dps = rows.find(row => row.label === 'DPS')!
+    expect(dps.value({ form, abilityBoost: boost } as unknown as ResolvedEntry)).toBe('4068')
+    expect(dps.sub?.({ form, abilityBoost: boost } as unknown as ResolvedEntry)).toBe('基本 2543')
   })
 
   it('includes dodge and weaken in effective HP', async () => {

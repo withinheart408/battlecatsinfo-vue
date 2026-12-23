@@ -335,7 +335,7 @@ export function computeAbilityBoost(form: CatForm): AbilityBoostStats {
     return {
       hp: floor(baseHp),
       atk: floor(baseAtk),
-      dps: round(baseDps),
+      dps: floor(baseDps),
       hpAbilities: [],
       atkAbilities: [],
     }
@@ -355,7 +355,7 @@ export function computeAbilityBoost(form: CatForm): AbilityBoostStats {
     if (atkAbilities.length) {
       const traits = TRAIT_ALL ^ TB_INFN
       const maxAtks = form.gettatks({ traits, filter, mode: 'max', metal: false }) as number[]
-      atk = maxAtks.reduce((sum: number, x: number) => sum + x, 0)
+      atk = maxAtks.reduce((sum: number, x: number) => sum + floor(x), 0)
       if (attackF > 0) {
         const expectedAtks = form.gettatks({ traits, filter, mode: 'expected', metal: false }) as number[]
         dps = (30 * expectedAtks.reduce((sum: number, x: number) => sum + floor(x), 0)) / attackF
@@ -371,7 +371,7 @@ export function computeAbilityBoost(form: CatForm): AbilityBoostStats {
   return {
     hp: floor(hp),
     atk: floor(atk),
-    dps: round(dps),
+    dps: floor(dps),
     hpAbilities,
     atkAbilities,
   }
@@ -437,12 +437,12 @@ export function buildValueRows(unitMode: string): ValueRow[] {
       value: e => String(abilityBoostOf(e).dps),
       tagAbilities: e => abilityBoostOf(e).atkAbilities,
       sub: e =>
-        abilityBoostOf(e).atkAbilities.length ? `基本 ${String(round(e.form.dps))}` : '',
+        abilityBoostOf(e).atkAbilities.length ? `基本 ${String(floor(e.form.dps))}` : '',
       describe: e => {
         const boost = abilityBoostOf(e)
         const names = boost.atkAbilities.map(ability => ability.name).join('・')
         return boost.atkAbilities.length
-          ? `${names}；基本 ${String(round(e.form.dps))}`
+          ? `${names}；基本 ${String(floor(e.form.dps))}`
           : '無能力加成，同基本值'
       },
     },

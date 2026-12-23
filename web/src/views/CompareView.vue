@@ -369,7 +369,7 @@ onMounted(async () => {
             <div class="compare-help-body muted small">
               <p class="compare-legend">
                 <span class="legend-swatch" aria-hidden="true"></span>
-                <span>長條越長＝越接近同列最佳；粗體數值為該列最佳，下方小字是與最佳的實際差距。</span>
+                <span>長條越長＝越接近同列最佳；粗體數值與皇冠為該列最佳，下方小字是與最佳的實際差距。</span>
               </p>
               <p v-if="hasAbilityBoosts" class="compare-legend ability-note">
                 <span>HP／攻擊力／DPS 已計入能力加成：敵方屬性符合目標屬性時，套用善攻／大傷／耐打、超獸／超賢者等對屬能力，以及增攻、暴擊、波動／烈波／爆波、渾身、攻擊無效、降攻等效果；增攻以觸發後計算，DPS 按期望值計。主值取最高組合；下方「基本」為原始數值，逐列為各能力與組合的加成值（含主值組合及攻擊力／DPS，與舊站算法一致）；數值下方的圖示為生效能力（滑過可看名稱）。</span>
@@ -474,7 +474,16 @@ onMounted(async () => {
                           class="stat-delta"
                           :class="{ best: statFor(row, entry).best, same: statFor(row, entry).same }"
                           :title="statFor(row, entry).title"
-                        >{{ statFor(row, entry).note }}</span>
+                        >
+                          <span v-if="statFor(row, entry).best" class="best-mark">
+                            <svg class="best-crown" viewBox="0 0 16 16" aria-hidden="true">
+                              <path d="M2.1 4.5 5.2 7.2 8 3l2.8 4.2 3.1-2.7-.9 7.2H3L2.1 4.5Z" fill="currentColor" />
+                              <rect x="3.1" y="12.2" width="9.8" height="1.5" rx=".4" fill="currentColor" />
+                            </svg>
+                            {{ statFor(row, entry).note }}
+                          </span>
+                          <template v-else>{{ statFor(row, entry).note }}</template>
+                        </span>
                       </template>
                       <span v-if="row.sub && row.sub(entry)" class="base-sub">{{ row.sub(entry) }}</span>
                       <div v-if="row.breakdown && row.breakdown(entry).length" class="breakdown-lines">
@@ -957,6 +966,18 @@ onMounted(async () => {
   font-weight: 400;
 }
 
+.best-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+}
+
+.best-crown {
+  width: 0.82rem;
+  height: 0.82rem;
+  flex-shrink: 0;
+}
+
 .ability-note {
   margin-top: -0.25rem;
   align-items: flex-start;
@@ -1157,6 +1178,11 @@ onMounted(async () => {
 
   .stat-delta {
     font-size: 0.64rem;
+  }
+
+  .best-crown {
+    width: 0.76rem;
+    height: 0.76rem;
   }
 
   .boost-tags {

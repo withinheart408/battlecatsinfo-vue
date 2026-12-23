@@ -32,6 +32,8 @@ test('compare page merges ability boosts into basic stats with in-game ability i
   await expect(page.locator('.ability-note')).toContainText('已計入能力加成')
   await expect(page.locator('.ability-note')).toContainText('增攻')
   await expect(page.locator('.ability-note')).toContainText('圖示為生效能力')
+  await expect(page.locator('.stat-delta.best .best-crown').first()).toBeVisible()
+  await expect(page.locator('.stat-delta.best .best-mark').first()).toContainText(/最高|最遠|最快|最短|最低|最多/)
 })
 
 test('compare page includes crit, wave and strengthen in basic stats', async ({ page }) => {

@@ -127,6 +127,7 @@ describe('compare view', () => {
     expect(hpWidths).toContain('100%')
     expect(hpWidths.some(w => parseFloat(w) > 0 && parseFloat(w) < 100)).toBe(true)
     expect(hpRow.findAll('.stat-delta.best')).toHaveLength(1)
+    expect(hpRow.findAll('.best-crown')).toHaveLength(1)
     expect(hpRow.find('.stat-delta.best').text()).toBe('最高')
     expect(hpCells[0].find('.stat-delta').text()).toContain('少')
 
@@ -140,6 +141,7 @@ describe('compare view', () => {
 
     const preRow = rowBy('出招前搖')
     expect(preRow.findAll('.stat-delta.same').map(n => n.text())).toEqual(['相同', '相同'])
+    expect(preRow.findAll('.best-crown')).toHaveLength(0)
     expect(preRow.findAll('.stat-bar-fill.best')).toHaveLength(0)
   })
 

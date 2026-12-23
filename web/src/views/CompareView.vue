@@ -294,7 +294,7 @@ onMounted(async () => {
     <header class="page-head compare-head">
       <div>
         <h1>貓咪比較</h1>
-        <p class="muted">最多並排比較 4 隻貓咪；調整等級後 HP／攻擊力／DPS 會即時更新（含能力加成），也能比較型態、能力與本能。</p>
+        <p class="muted">最多並排比較 4 隻貓咪，調整等級即時更新。</p>
       </div>
       <div class="head-actions">
         <NButton v-if="resolved.length" size="small" secondary @click="clearAll">清除全部</NButton>
@@ -362,16 +362,21 @@ onMounted(async () => {
       </div>
 
       <template v-else>
-        <p class="compare-tip muted small">
-          已加入 {{ resolved.length }}/{{ MAX_COMPARE }} 隻<span v-if="resolved.length > 2">；手機上 3 隻以上可左右滑動表格</span>。
-        </p>
-        <p v-if="resolved.length > 1" class="compare-legend muted small">
-          <span class="legend-swatch" aria-hidden="true"></span>
-          <span>長條越長＝越接近同列最佳；粗體數值為該列最佳，下方小字是與最佳的實際差距。</span>
-        </p>
-        <p v-if="hasAbilityBoosts" class="compare-legend ability-note muted small">
-          <span>HP／攻擊力／DPS 已計入能力加成：敵方屬性符合目標屬性時，套用善攻／大傷／耐打、超獸／超賢者等對屬能力，以及增攻、暴擊、波動／烈波／爆波、渾身、攻擊無效、降攻等效果；增攻以觸發後計算，DPS 按期望值計。小字「基本」為原始數值，數值下方的圖示為生效能力（滑過可看名稱）。</span>
-        </p>
+        <div class="compare-meta">
+          <span class="compare-tip muted small">已加入 {{ resolved.length }}/{{ MAX_COMPARE }} 隻</span>
+          <details v-if="resolved.length > 1" class="compare-help">
+            <summary>數值說明</summary>
+            <div class="compare-help-body muted small">
+              <p class="compare-legend">
+                <span class="legend-swatch" aria-hidden="true"></span>
+                <span>長條越長＝越接近同列最佳；粗體數值為該列最佳，下方小字是與最佳的實際差距。</span>
+              </p>
+              <p v-if="hasAbilityBoosts" class="compare-legend ability-note">
+                <span>HP／攻擊力／DPS 已計入能力加成：敵方屬性符合目標屬性時，套用善攻／大傷／耐打、超獸／超賢者等對屬能力，以及增攻、暴擊、波動／烈波／爆波、渾身、攻擊無效、降攻等效果；增攻以觸發後計算，DPS 按期望值計。小字「基本」為原始數值，數值下方的圖示為生效能力（滑過可看名稱）。</span>
+              </p>
+            </div>
+          </details>
+        </div>
 
         <div class="compare-wrap">
           <table class="compare-table" :style="{ '--cols': resolved.length }">
@@ -678,17 +683,47 @@ onMounted(async () => {
   color: var(--text);
 }
 
+.compare-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 0.6rem;
+}
+
 .compare-tip {
-  margin: 0 0 0.5rem;
+  margin: 0;
+}
+
+.compare-help {
+  font-size: 0.8rem;
+}
+
+.compare-help summary {
+  cursor: pointer;
+  color: var(--accent);
+  user-select: none;
+}
+
+.compare-help-body {
+  margin-top: 0.45rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .compare-legend {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.4rem;
-  margin: -0.15rem 0 0.6rem;
+  margin: 0 0 0.4rem;
   font-size: 0.78rem;
-  line-height: 1.35;
+  line-height: 1.45;
+}
+
+.compare-legend:last-child {
+  margin-bottom: 0;
 }
 
 .legend-swatch {
@@ -700,6 +735,7 @@ onMounted(async () => {
   background: var(--accent-soft);
   overflow: hidden;
   flex-shrink: 0;
+  margin-top: 0.32rem;
 }
 
 .legend-swatch::after {

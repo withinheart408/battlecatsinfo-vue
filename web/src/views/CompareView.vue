@@ -432,9 +432,8 @@ onMounted(async () => {
                           :src="optImage(`/img/i/a/${ability.abNo}.png`)"
                           :alt="ability.name"
                           :title="ability.name"
-                          width="22"
-                          height="22"
-                          loading="lazy"
+                          width="26"
+                          height="26"
                         />
                       </span>
                       <span v-if="row.sub && row.sub(entry)" class="base-sub">{{ row.sub(entry) }}</span>
@@ -893,8 +892,8 @@ onMounted(async () => {
 }
 
 .boost-icon {
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -1033,8 +1032,8 @@ onMounted(async () => {
   }
 
   .boost-icon {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
   }
 
   .base-sub {

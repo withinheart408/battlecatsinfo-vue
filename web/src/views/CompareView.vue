@@ -401,7 +401,6 @@ onMounted(async () => {
                   <div class="cat-name">{{ entry.form.name || entry.form.jpName }}</div>
                   <div class="cat-sub">#{{ entry.cat.id }} · {{ formLabel(entry.formIndex) }}</div>
                   <div v-if="entry.traits.length" class="cat-traits" aria-label="攻擊對象">
-                    <span class="cat-traits-label">攻擊對象</span>
                     <img
                       v-for="trait in entry.traits"
                       :key="trait.icon"
@@ -820,14 +819,8 @@ onMounted(async () => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.14rem;
+  gap: 0.18rem;
   margin-top: 0.24rem;
-}
-
-.cat-traits-label {
-  font-size: 0.62rem;
-  line-height: 1.2;
-  color: var(--text-dim);
 }
 
 .cat-trait-icon {
@@ -1060,12 +1053,8 @@ onMounted(async () => {
   }
 
   .cat-traits {
-    gap: 0.1rem;
+    gap: 0.14rem;
     margin-top: 0.18rem;
-  }
-
-  .cat-traits-label {
-    font-size: 0.58rem;
   }
 
   .cat-trait-icon {

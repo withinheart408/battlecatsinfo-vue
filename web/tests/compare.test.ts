@@ -219,7 +219,8 @@ describe('compare view', () => {
     const { wrapper } = await mountAt('/compare?forms=452-2,718-1')
     const heads = wrapper.findAll('.cat-head')
     expect(heads).toHaveLength(2)
-    expect(heads[0].find('.cat-traits-label').text()).toBe('攻擊對象')
+    expect(heads[0].find('.cat-traits').attributes('aria-label')).toBe('攻擊對象')
+    expect(heads[0].find('.cat-traits').text()).toBe('')
     expect(heads[0].findAll('.cat-trait-icon').map(n => n.attributes('alt'))).toEqual([
       '鋼鐵敵人',
       '古代種',

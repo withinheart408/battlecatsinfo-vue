@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type DOMWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { defineComponent, h } from 'vue'
@@ -7,6 +7,14 @@ import { routes } from '@/router'
 import { MAX_COMPARE, useCompareStore } from '@/stores/compare'
 
 const Root = defineComponent({ render: () => h(RouterView) })
+
+function iconNames(cell: DOMWrapper<Element>): Array<string | undefined> {
+  return cell.findAll('.boost-icon').map(n => n.attributes('alt'))
+}
+
+function iconSrcs(cell: DOMWrapper<Element>): Array<string | undefined> {
+  return cell.findAll('.boost-icon').map(n => n.attributes('src'))
+}
 
 async function mountAt(path: string) {
   const pinia = createPinia()
@@ -134,9 +142,9 @@ describe('compare view', () => {
     expect(preRow.findAll('.stat-bar-fill.best')).toHaveLength(0)
   })
 
-  it('merges ability boosts into basic stats with active ability tags', async () => {
+  it('merges ability boosts into basic stats with in-game ability icons', async () => {
     const { wrapper } = await mountAt('/compare?forms=0-0,1-0')
-    expect(wrapper.find('.ability-tag').exists()).toBe(false)
+    expect(wrapper.find('.boost-icon').exists()).toBe(false)
     expect(wrapper.findAll('.base-sub')).toHaveLength(0)
 
     const boosted = await mountAt('/compare?forms=2-2,283-0')
@@ -146,9 +154,14 @@ describe('compare view', () => {
     const hp = rowBy('HP')
     const atk = rowBy('攻擊力')
     const dps = rowBy('DPS')
-    expect(hp.findAll('.ability-tag').map(n => n.text())).toEqual(['善攻', '耐打'])
-    expect(atk.findAll('.ability-tag').map(n => n.text())).toEqual(['善攻', '大傷'])
-    expect(dps.findAll('.ability-tag').map(n => n.text())).toEqual(['善攻', '大傷'])
+    expect(hp.findAll('td').map(iconNames)).toEqual([['善攻'], ['耐打']])
+    expect(hp.findAll('td').map(iconSrcs)).toEqual([
+      ['/img-opt/v2/i/a/25.webp'],
+      ['/img-opt/v2/i/a/26.webp'],
+    ])
+    expect(atk.findAll('td').map(iconNames)).toEqual([['善攻'], ['大傷']])
+    expect(dps.findAll('td').map(iconNames)).toEqual([['善攻'], ['大傷']])
+    expect(hp.findAll('td')[0].find('.boost-icon').attributes('title')).toBe('善攻')
     expect(hp.findAll('.num-val').map(n => n.text())).toEqual(['32,000', '448,000'])
     expect(hp.findAll('.base-sub').map(n => n.text())).toEqual(['基本 12,800', '基本 89,600'])
     expect(atk.findAll('.base-sub').map(n => n.text())).toEqual(['基本 1,600', '基本 96,000'])
@@ -166,17 +179,17 @@ describe('compare view', () => {
       wrapper.findAll('tbody tr').find(tr => tr.find('th').text() === label)!
 
     const hp = rowBy('HP')
-    expect(hp.findAll('.ability-tag')).toHaveLength(0)
+    expect(hp.findAll('.boost-icon')).toHaveLength(0)
     expect(hp.findAll('.base-sub')).toHaveLength(0)
     expect(hp.findAll('.num-val').map(n => n.text())).toEqual(['33,750', '28,080'])
     const atk = rowBy('攻擊力')
-    expect(atk.findAll('.ability-tag').map(n => n.text())).toEqual(['暴擊・小波動', '波動'])
+    expect(atk.findAll('td').map(iconNames)).toEqual([['暴擊', '小波動'], ['波動']])
     expect(atk.findAll('.num-val').map(n => n.text())).toEqual(['25,920', '14,040'])
     expect(atk.findAll('.base-sub').map(n => n.text())).toEqual(['基本 10,800', '基本 7,020'])
     const dps = rowBy('DPS')
-    expect(dps.findAll('.ability-tag').map(n => n.text())).toEqual([
-      '暴擊・小波動',
-      '波動',
+    expect(dps.findAll('td').map(iconNames)).toEqual([
+      ['暴擊', '小波動'],
+      ['波動'],
     ])
   })
 

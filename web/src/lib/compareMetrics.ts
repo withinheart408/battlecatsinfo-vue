@@ -49,12 +49,17 @@ export interface IconItem {
   super?: boolean
 }
 
+export interface BoostAbility {
+  abNo: number
+  name: string
+}
+
 export interface AbilityBoostStats {
   hp: number
   atk: number
   dps: number
-  hpLabels: string[]
-  atkLabels: string[]
+  hpAbilities: BoostAbility[]
+  atkAbilities: BoostAbility[]
 }
 
 export interface ResolvedEntry {
@@ -81,8 +86,8 @@ export interface ValueRow {
   gapLabel?: string
   formatGap?: (diff: number) => string
   value: (entry: ResolvedEntry) => string
-  /** Short ability names shown under the value (e.g. 善攻). */
-  tag?: (entry: ResolvedEntry) => string
+  /** Boosting abilities shown as in-game icons under the value (e.g. 善攻). */
+  tagAbilities?: (entry: ResolvedEntry) => BoostAbility[]
   /** Secondary muted line under the value (e.g. 基本 12,800). */
   sub?: (entry: ResolvedEntry) => string
   /** Extra context appended to the delta tooltip. */
@@ -269,10 +274,14 @@ function activeSlayer(form: CatForm): number | undefined {
   return TRAIT_SLAYER_ABILITIES.find(abNo => hasAbility(form, abNo))
 }
 
-/** Ability labels that actually affect HP (mirrors CatForm.getthp). */
-function hpBoostLabels(form: CatForm): string[] {
-  if (hasAbility(form, AB_WKILL)) return [abilityShortName(AB_WKILL)]
-  if (hasAbility(form, AB_EKILL)) return [abilityShortName(AB_EKILL)]
+function boostAbility(abNo: number): BoostAbility {
+  return { abNo, name: abilityShortName(abNo) }
+}
+
+/** Ability ids that actually affect HP (mirrors CatForm.getthp). */
+function hpBoostIds(form: CatForm): number[] {
+  if (hasAbility(form, AB_WKILL)) return [AB_WKILL]
+  if (hasAbility(form, AB_EKILL)) return [AB_EKILL]
   const ids: number[] = []
   if (hasTargetTrait(form)) {
     if (hasAbility(form, AB_RESIST)) ids.push(AB_RESIST)
@@ -283,11 +292,11 @@ function hpBoostLabels(form: CatForm): string[] {
   }
   const slayer = activeSlayer(form)
   if (slayer !== undefined) ids.push(slayer)
-  return ids.map(abilityShortName)
+  return ids
 }
 
-/** Ability labels that actually affect attack/DPS (mirrors CatForm.gettatks). */
-function atkBoostLabels(form: CatForm): string[] {
+/** Ability ids that actually affect attack/DPS (mirrors CatForm.gettatks). */
+function atkBoostIds(form: CatForm): number[] {
   const ids: number[] = []
   const slayer = activeSlayer(form)
   if (slayer !== undefined) ids.push(slayer)
@@ -306,7 +315,7 @@ function atkBoostLabels(form: CatForm): string[] {
   else if (hasAbility(form, AB_MINISURGE)) ids.push(AB_MINISURGE)
   if (hasAbility(form, AB_EXPLOSION)) ids.push(AB_EXPLOSION)
   if (hasAbility(form, AB_SAVAGE)) ids.push(AB_SAVAGE)
-  return ids.map(abilityShortName)
+  return ids
 }
 
 /**
@@ -320,15 +329,15 @@ export function computeAbilityBoost(form: CatForm): AbilityBoostStats {
   const baseHp = Number(form.hp) || 0
   const baseAtk = Number(form.atkm) || 0
   const baseDps = Number(form.dps) || 0
-  const hpLabels = hpBoostLabels(form)
-  const atkLabels = atkBoostLabels(form)
-  if (!hpLabels.length && !atkLabels.length) {
+  const hpAbilities = hpBoostIds(form).map(boostAbility)
+  const atkAbilities = atkBoostIds(form).map(boostAbility)
+  if (!hpAbilities.length && !atkAbilities.length) {
     return {
       hp: floor(baseHp),
       atk: floor(baseAtk),
       dps: round(baseDps),
-      hpLabels: [],
-      atkLabels: [],
+      hpAbilities: [],
+      atkAbilities: [],
     }
   }
 
@@ -341,9 +350,9 @@ export function computeAbilityBoost(form: CatForm): AbilityBoostStats {
   let atk = baseAtk
   let dps = baseDps
   try {
-    if (hpLabels.length) hp = form.getthp({ traits: TRAIT_ALL, filter })
+    if (hpAbilities.length) hp = form.getthp({ traits: TRAIT_ALL, filter })
     const attackF = Number(form.attackF) || 0
-    if (atkLabels.length) {
+    if (atkAbilities.length) {
       const traits = TRAIT_ALL ^ TB_INFN
       const maxAtks = form.gettatks({ traits, filter, mode: 'max', metal: false }) as number[]
       atk = maxAtks.reduce((sum: number, x: number) => sum + x, 0)
@@ -363,8 +372,8 @@ export function computeAbilityBoost(form: CatForm): AbilityBoostStats {
     hp: floor(hp),
     atk: floor(atk),
     dps: round(dps),
-    hpLabels,
-    atkLabels,
+    hpAbilities,
+    atkAbilities,
   }
 }
 
@@ -384,13 +393,14 @@ export function buildValueRows(unitMode: string): ValueRow[] {
       gapLabel: '少',
       formatGap: d => numStr(d),
       value: e => numStr(abilityBoostOf(e).hp),
-      tag: e => abilityBoostOf(e).hpLabels.join('・'),
+      tagAbilities: e => abilityBoostOf(e).hpAbilities,
       sub: e =>
-        abilityBoostOf(e).hpLabels.length ? `基本 ${numStr(e.form.hp)}` : '',
+        abilityBoostOf(e).hpAbilities.length ? `基本 ${numStr(e.form.hp)}` : '',
       describe: e => {
         const boost = abilityBoostOf(e)
-        return boost.hpLabels.length
-          ? `${boost.hpLabels.join('・')}；基本 ${numStr(e.form.hp)}`
+        const names = boost.hpAbilities.map(ability => ability.name).join('・')
+        return boost.hpAbilities.length
+          ? `${names}；基本 ${numStr(e.form.hp)}`
           : '無能力加成，同基本值'
       },
     },
@@ -404,13 +414,14 @@ export function buildValueRows(unitMode: string): ValueRow[] {
       gapLabel: '少',
       formatGap: d => numStr(d),
       value: e => numStr(abilityBoostOf(e).atk),
-      tag: e => abilityBoostOf(e).atkLabels.join('・'),
+      tagAbilities: e => abilityBoostOf(e).atkAbilities,
       sub: e =>
-        abilityBoostOf(e).atkLabels.length ? `基本 ${numStr(e.form.atkm)}` : '',
+        abilityBoostOf(e).atkAbilities.length ? `基本 ${numStr(e.form.atkm)}` : '',
       describe: e => {
         const boost = abilityBoostOf(e)
-        return boost.atkLabels.length
-          ? `${boost.atkLabels.join('・')}；基本 ${numStr(e.form.atkm)}`
+        const names = boost.atkAbilities.map(ability => ability.name).join('・')
+        return boost.atkAbilities.length
+          ? `${names}；基本 ${numStr(e.form.atkm)}`
           : '無能力加成，同基本值'
       },
     },
@@ -424,13 +435,14 @@ export function buildValueRows(unitMode: string): ValueRow[] {
       gapLabel: '少',
       formatGap: d => numStr(d),
       value: e => String(abilityBoostOf(e).dps),
-      tag: e => abilityBoostOf(e).atkLabels.join('・'),
+      tagAbilities: e => abilityBoostOf(e).atkAbilities,
       sub: e =>
-        abilityBoostOf(e).atkLabels.length ? `基本 ${String(round(e.form.dps))}` : '',
+        abilityBoostOf(e).atkAbilities.length ? `基本 ${String(round(e.form.dps))}` : '',
       describe: e => {
         const boost = abilityBoostOf(e)
-        return boost.atkLabels.length
-          ? `${boost.atkLabels.join('・')}；基本 ${String(round(e.form.dps))}`
+        const names = boost.atkAbilities.map(ability => ability.name).join('・')
+        return boost.atkAbilities.length
+          ? `${names}；基本 ${String(round(e.form.dps))}`
           : '無能力加成，同基本值'
       },
     },

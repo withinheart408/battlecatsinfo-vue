@@ -245,7 +245,7 @@ const hasImmunes = computed(() => resolved.value.some(entry => entry.immunes.len
 const hasTalents = computed(() => resolved.value.some(entry => entry.talents.length > 0))
 const hasAbilityBoosts = computed(() =>
   resolved.value.some(entry =>
-    Boolean(entry.abilityBoost?.hpLabels.length || entry.abilityBoost?.atkLabels.length),
+    Boolean(entry.abilityBoost?.hpAbilities.length || entry.abilityBoost?.atkAbilities.length),
   ),
 )
 
@@ -365,7 +365,7 @@ onMounted(async () => {
           <span>長條越長＝越接近同列最佳；粗體數值為該列最佳，下方小字是與最佳的實際差距。</span>
         </p>
         <p v-if="hasAbilityBoosts" class="compare-legend ability-note muted small">
-          <span>HP／攻擊力／DPS 已計入能力加成：敵方屬性符合目標屬性時，套用善攻／大傷／耐打、超獸／超賢者等對屬能力，以及增攻、暴擊、波動／烈波／爆波、渾身、攻擊無效、降攻等效果；增攻以觸發後計算，DPS 按期望值計。小字「基本」為原始數值，標籤為生效能力。</span>
+          <span>HP／攻擊力／DPS 已計入能力加成：敵方屬性符合目標屬性時，套用善攻／大傷／耐打、超獸／超賢者等對屬能力，以及增攻、暴擊、波動／烈波／爆波、渾身、攻擊無效、降攻等效果；增攻以觸發後計算，DPS 按期望值計。小字「基本」為原始數值，數值下方的圖示為生效能力（滑過可看名稱）。</span>
         </p>
 
         <div class="compare-wrap">
@@ -421,7 +421,22 @@ onMounted(async () => {
                   <td v-for="entry in resolved" :key="entry.key" :class="{ 'num-cell': row.numeric }">
                     <template v-if="row.numeric && row.raw">
                       <span class="num-val" :class="{ best: statFor(row, entry).best }">{{ row.value(entry) }}</span>
-                      <span v-if="row.tag && row.tag(entry)" class="ability-tag">{{ row.tag(entry) }}</span>
+                      <span
+                        v-if="row.tagAbilities && row.tagAbilities(entry).length"
+                        class="boost-tags"
+                      >
+                        <img
+                          v-for="ability in row.tagAbilities(entry)"
+                          :key="ability.abNo"
+                          class="boost-icon"
+                          :src="optImage(`/img/i/a/${ability.abNo}.png`)"
+                          :alt="ability.name"
+                          :title="ability.name"
+                          width="22"
+                          height="22"
+                          loading="lazy"
+                        />
+                      </span>
                       <span v-if="row.sub && row.sub(entry)" class="base-sub">{{ row.sub(entry) }}</span>
                       <template v-if="resolved.length > 1">
                         <div class="stat-bar" aria-hidden="true">
@@ -687,7 +702,8 @@ onMounted(async () => {
 
 .compare-table {
   width: 100%;
-  min-width: calc(86px + var(--cols, 2) * 128px);
+  table-layout: fixed;
+  min-width: calc(100px + var(--cols, 2) * 132px);
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.9rem;
@@ -868,17 +884,19 @@ onMounted(async () => {
   align-items: flex-start;
 }
 
-.ability-tag {
-  display: inline-block;
-  margin-top: 0.14rem;
-  padding: 0.02rem 0.3rem;
-  border-radius: 4px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  font-size: 0.66rem;
-  font-weight: 600;
-  line-height: 1.35;
-  white-space: normal;
+.boost-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.16rem;
+  margin-top: 0.12rem;
+}
+
+.boost-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .base-sub {
@@ -957,6 +975,7 @@ onMounted(async () => {
 
 @media (max-width: 640px) {
   .compare-table {
+    min-width: calc(86px + var(--cols, 2) * 128px);
     font-size: 0.8rem;
   }
 
@@ -1013,8 +1032,9 @@ onMounted(async () => {
     font-size: 0.64rem;
   }
 
-  .ability-tag {
-    font-size: 0.62rem;
+  .boost-icon {
+    width: 20px;
+    height: 20px;
   }
 
   .base-sub {

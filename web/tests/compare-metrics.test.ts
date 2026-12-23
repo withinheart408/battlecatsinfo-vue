@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest'
-import { loadAllCats } from '@/domain/generated/unit.mjs'
+import { AB_GOOD, AB_MASSIVE, AB_RESIST, loadAllCats } from '@/domain/generated/unit.mjs'
 import {
   abilityBoostOf,
   buildValueRows,
@@ -13,6 +13,10 @@ import {
 
 function entry(key: string, form: Record<string, unknown>): ResolvedEntry {
   return { key, form } as unknown as ResolvedEntry
+}
+
+function names(items: Array<{ name: string }>): string[] {
+  return items.map(item => item.name)
 }
 
 describe('compare metrics', () => {
@@ -53,8 +57,8 @@ describe('compare metrics', () => {
     const dark = cats[2].forms[2].clone()
     dark.level = 60
     const boost = computeAbilityBoost(dark)
-    expect(boost.hpLabels).toEqual(['善攻'])
-    expect(boost.atkLabels).toEqual(['善攻'])
+    expect(names(boost.hpAbilities)).toEqual(['善攻'])
+    expect(names(boost.atkAbilities)).toEqual(['善攻'])
     expect(boost).toMatchObject({ hp: 32000, atk: 2880, dps: 3200 })
     expect(boost.hp).toBe(Math.floor(dark.getthp()))
     expect(boost.atk).toBe(Math.floor(dark.gettatks().reduce((a: number, b: number) => a + b, 0)))
@@ -62,8 +66,8 @@ describe('compare metrics', () => {
     const tank = cats[283].forms[0].clone()
     tank.level = 60
     const tankBoost = computeAbilityBoost(tank)
-    expect(tankBoost.hpLabels).toEqual(['耐打'])
-    expect(tankBoost.atkLabels).toEqual(['大傷'])
+    expect(names(tankBoost.hpAbilities)).toEqual(['耐打'])
+    expect(names(tankBoost.atkAbilities)).toEqual(['大傷'])
     expect(tankBoost).toMatchObject({ hp: 448000, atk: 384000, dps: 36341 })
 
     const plain = cats[0].forms[0].clone()
@@ -72,8 +76,8 @@ describe('compare metrics', () => {
       hp: plain.hp,
       atk: plain.atkm,
       dps: Math.round(plain.dps),
-      hpLabels: [],
-      atkLabels: [],
+      hpAbilities: [],
+      atkAbilities: [],
     })
   })
 
@@ -87,39 +91,39 @@ describe('compare metrics', () => {
 
     // 島貓：善攻 + 暴擊（2%）；暴擊 max ×2，DPS 按期望值。
     const island = computeAbilityBoost(level(6, 2))
-    expect(island.hpLabels).toEqual(['善攻'])
-    expect(island.atkLabels).toEqual(['善攻', '暴擊'])
+    expect(names(island.hpAbilities)).toEqual(['善攻'])
+    expect(names(island.atkAbilities)).toEqual(['善攻', '暴擊'])
     expect(island).toMatchObject({ hp: 112000, atk: 41472, dps: 11972 })
 
     // 超級偶像萌貓：無目標屬性，只有暴擊 + 小波動。
     const idol = computeAbilityBoost(level(16, 2))
-    expect(idol.hpLabels).toEqual([])
-    expect(idol.atkLabels).toEqual(['暴擊', '小波動'])
+    expect(names(idol.hpAbilities)).toEqual([])
+    expect(names(idol.atkAbilities)).toEqual(['暴擊', '小波動'])
     expect(idol).toMatchObject({ atk: 25920, dps: 3674 })
     expect(idol.hp).toBe(level(16, 2).hp)
 
     // 狂亂噁心貓：只有波動。
     const waveOnly = computeAbilityBoost(level(94, 0))
-    expect(waveOnly.hpLabels).toEqual([])
-    expect(waveOnly.atkLabels).toEqual(['波動'])
+    expect(names(waveOnly.hpAbilities)).toEqual([])
+    expect(names(waveOnly.atkAbilities)).toEqual(['波動'])
     expect(waveOnly).toMatchObject({ atk: 14040, dps: 3370 })
 
     // 火舞貓：善攻 + 增攻（50% 血以下 ×2）。
     const dancer = computeAbilityBoost(level(70, 2))
-    expect(dancer.hpLabels).toEqual(['善攻'])
-    expect(dancer.atkLabels).toEqual(['善攻', '增攻'])
+    expect(names(dancer.hpAbilities)).toEqual(['善攻'])
+    expect(names(dancer.atkAbilities)).toEqual(['善攻', '增攻'])
     expect(dancer).toMatchObject({ hp: 81000, atk: 31104, dps: 8406 })
 
     // 煉獄無雙・成田甲斐：超賢者 + 爆波 + 渾身；超賢者不依賴 form.trait 的位元。
     const sage = computeAbilityBoost(level(496, 3))
-    expect(sage.hpLabels).toEqual(['超賢者'])
-    expect(sage.atkLabels).toEqual(['超賢者', '爆波', '渾身'])
+    expect(names(sage.hpAbilities)).toEqual(['超賢者'])
+    expect(names(sage.atkAbilities)).toEqual(['超賢者', '爆波', '渾身'])
     expect(sage).toMatchObject({ hp: 460800, atk: 345600, dps: 26083 })
 
     // 小小真嗣：沒有一般目標屬性，但終結使徒仍對使徒敵人生效。
     const eva = computeAbilityBoost(level(402, 0))
-    expect(eva.hpLabels).toEqual(['使徒'])
-    expect(eva.atkLabels).toEqual(['使徒'])
+    expect(names(eva.hpAbilities)).toEqual(['使徒'])
+    expect(names(eva.atkAbilities)).toEqual(['使徒'])
     expect(eva.hp).toBeGreaterThan(level(402, 0).hp)
     expect(eva.atk).toBeGreaterThan(level(402, 0).atkm)
   })
@@ -129,15 +133,15 @@ describe('compare metrics', () => {
     const dodge = cats[495].forms[0].clone()
     dodge.level = 60
     const dodgeBoost = computeAbilityBoost(dodge)
-    expect(dodgeBoost.hpLabels).toEqual(['攻擊無效'])
-    expect(dodgeBoost.atkLabels).toEqual([])
+    expect(names(dodgeBoost.hpAbilities)).toEqual(['攻擊無效'])
+    expect(names(dodgeBoost.atkAbilities)).toEqual([])
     expect(dodgeBoost.hp).toBe(30857)
     expect(dodgeBoost.atk).toBe(dodge.atkm)
 
     const weaken = cats[5].forms[2].clone()
     weaken.level = 60
     const weakenBoost = computeAbilityBoost(weaken)
-    expect(weakenBoost.hpLabels).toEqual(['降攻'])
+    expect(names(weakenBoost.hpAbilities)).toEqual(['降攻'])
     expect(weakenBoost.hp).toBe(23608)
   })
 
@@ -163,10 +167,12 @@ describe('compare metrics', () => {
         .filter(row => row.group === '基本數值' && ['HP', '攻擊力', 'DPS'].includes(row.label))
         .map(row => row.label),
     ).toEqual(['HP', '攻擊力', 'DPS'])
-    expect(hp.tag?.(entries[0])).toBe('善攻')
-    expect(hp.tag?.(entries[1])).toBe('耐打')
-    expect(hp.tag?.(entries[2])).toBe('')
-    expect(atk.tag?.(entries[1])).toBe('大傷')
+    const hpAbilities = hp.tagAbilities ?? (() => [])
+    const atkAbilities = atk.tagAbilities ?? (() => [])
+    expect(hpAbilities(entries[0])).toEqual([{ abNo: AB_GOOD, name: '善攻' }])
+    expect(hpAbilities(entries[1])).toEqual([{ abNo: AB_RESIST, name: '耐打' }])
+    expect(hpAbilities(entries[2])).toEqual([])
+    expect(atkAbilities(entries[1])).toEqual([{ abNo: AB_MASSIVE, name: '大傷' }])
     expect(hp.sub?.(entries[0])).toBe('基本 12,800')
     expect(hp.sub?.(entries[2])).toBe('')
     expect(atk.sub?.(entries[1])).toBe('基本 96,000')

@@ -9,28 +9,70 @@ test('compare search uses pinyin dictionary from the Vite bundle', async ({ page
   await expect(page.locator('.add-results-wrap .add-count')).toContainText('全部列出')
 })
 
-test('compare page merges ability boosts into basic stats with active tags', async ({ page }) => {
+test('compare page merges ability boosts into basic stats with in-game ability icons', async ({ page }) => {
   await page.goto('/compare?forms=2-2,283-0')
   const hp = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: /^HP$/ }) })
   await expect(hp).toContainText('32,000')
-  await expect(hp.locator('.ability-tag')).toHaveText(['善攻', '耐打'])
+  const hpIcons = hp.locator('.boost-icon')
+  await expect(hpIcons).toHaveCount(2)
+  await expect(hpIcons.nth(0)).toHaveAttribute('alt', '善攻')
+  await expect(hpIcons.nth(0)).toHaveAttribute('title', '善攻')
+  await expect(hpIcons.nth(0)).toHaveAttribute('src', /\/img-opt\/v2\/i\/a\/25\.webp$/)
+  await expect(hpIcons.nth(1)).toHaveAttribute('alt', '耐打')
+  await expect(hpIcons.nth(1)).toHaveAttribute('src', /\/img-opt\/v2\/i\/a\/26\.webp$/)
   await expect(hp.locator('.base-sub')).toHaveText(['基本 12,800', '基本 89,600'])
   const atk = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: '攻擊力' }) })
-  await expect(atk.locator('.ability-tag')).toHaveText(['善攻', '大傷'])
+  const atkIcons = atk.locator('.boost-icon')
+  await expect(atkIcons).toHaveCount(2)
+  await expect(atkIcons.nth(0)).toHaveAttribute('alt', '善攻')
+  await expect(atkIcons.nth(1)).toHaveAttribute('alt', '大傷')
+  await expect(atkIcons.nth(1)).toHaveAttribute('src', /\/img-opt\/v2\/i\/a\/28\.webp$/)
   await expect(page.locator('.group-row').first()).toContainText('基本數值')
   await expect(page.locator('.group-row').filter({ hasText: '能力加成' })).toHaveCount(0)
   await expect(page.locator('.ability-note')).toContainText('已計入能力加成')
   await expect(page.locator('.ability-note')).toContainText('增攻')
+  await expect(page.locator('.ability-note')).toContainText('圖示為生效能力')
 })
 
 test('compare page includes crit, wave and strengthen in basic stats', async ({ page }) => {
   await page.goto('/compare?forms=16-2,94-0')
   const atk = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: '攻擊力' }) })
-  await expect(atk.locator('.ability-tag')).toHaveText(['暴擊・小波動', '波動'])
+  const atkIcons = atk.locator('.boost-icon')
+  await expect(atkIcons).toHaveCount(3)
+  await expect(atkIcons.nth(0)).toHaveAttribute('alt', '暴擊')
+  await expect(atkIcons.nth(1)).toHaveAttribute('alt', '小波動')
+  await expect(atkIcons.nth(2)).toHaveAttribute('alt', '波動')
   await expect(atk.locator('.num-val')).toHaveText(['25,920', '14,040'])
   await expect(atk.locator('.base-sub')).toHaveText(['基本 10,800', '基本 7,020'])
   const dps = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: /^DPS$/ }) })
   await expect(dps.locator('.num-val')).toHaveText(['3674', '3370'])
+  await expect(dps.locator('.boost-icon')).toHaveCount(3)
+})
+
+test('compare page gives every compared cat an equal column width', async ({ page }) => {
+  const headWidths = async () =>
+    page.locator('thead .cat-head').evaluateAll(cells =>
+      cells.map(cell => cell.getBoundingClientRect().width),
+    )
+
+  await page.goto('/compare?forms=2-2,283-0')
+  await expect(page.locator('thead .cat-head')).toHaveCount(2)
+  const desktop = await headWidths()
+  expect(desktop).toHaveLength(2)
+  expect(Math.max(...desktop) - Math.min(...desktop)).toBeLessThan(1)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/compare?forms=2-2,283-0,16-2')
+  await expect(page.locator('thead .cat-head')).toHaveCount(3)
+  const mobile = await headWidths()
+  expect(mobile).toHaveLength(3)
+  expect(Math.max(...mobile) - Math.min(...mobile)).toBeLessThan(1)
+  const hpCellWidths = await page
+    .locator('tbody tr')
+    .filter({ has: page.locator('th.row-label', { hasText: /^HP$/ }) })
+    .locator('td')
+    .evaluateAll(cells => cells.map(cell => cell.getBoundingClientRect().width))
+  expect(Math.max(...hpCellWidths) - Math.min(...hpCellWidths)).toBeLessThan(1)
 })
 
 test('cat search matches simplified query and includes summoned spirits', async ({ page }) => {

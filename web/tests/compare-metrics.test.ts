@@ -92,8 +92,16 @@ describe('compare metrics', () => {
     // 島貓：善攻 + 暴擊（2%）；暴擊 max ×2，DPS 按期望值。
     const island = computeAbilityBoost(level(6, 2))
     expect(names(island.hpAbilities)).toEqual(['善攻'])
-    expect(names(island.atkAbilities)).toEqual(['善攻', '暴擊'])
+    expect(names(island.atkAbilities)).toEqual(['暴擊', '善攻'])
     expect(island).toMatchObject({ hp: 112000, atk: 41472, dps: 11971 })
+    expect(island.atkBreakdown.map(line => `${line.label}:${line.text}`)).toEqual([
+      '暴擊:23,040',
+      '善攻:20,736',
+    ])
+    expect(island.dpsBreakdown.map(line => `${line.label}:${line.text}`)).toEqual([
+      '暴擊:6,650',
+      '善攻:11,737',
+    ])
 
     // 超級偶像萌貓：無目標屬性，只有暴擊 + 小波動。
     const idol = computeAbilityBoost(level(16, 2))
@@ -111,14 +119,19 @@ describe('compare metrics', () => {
     // 火舞貓：善攻 + 增攻（50% 血以下 ×2）。
     const dancer = computeAbilityBoost(level(70, 2))
     expect(names(dancer.hpAbilities)).toEqual(['善攻'])
-    expect(names(dancer.atkAbilities)).toEqual(['善攻', '增攻'])
+    expect(names(dancer.atkAbilities)).toEqual(['增攻', '善攻'])
     expect(dancer).toMatchObject({ hp: 81000, atk: 31104, dps: 8406 })
+    expect(dancer.atkBreakdown.map(line => `${line.label}:${line.text}`)).toEqual([
+      '增攻:17,280',
+      '善攻:15,552',
+    ])
 
     // 煉獄無雙・成田甲斐：超賢者 + 爆波 + 渾身；超賢者不依賴 form.trait 的位元。
     const sage = computeAbilityBoost(level(496, 3))
     expect(names(sage.hpAbilities)).toEqual(['超賢者'])
-    expect(names(sage.atkAbilities)).toEqual(['超賢者', '爆波', '渾身'])
+    expect(names(sage.atkAbilities)).toEqual(['渾身', '超賢者', '爆波'])
     expect(sage).toMatchObject({ hp: 460800, atk: 345600, dps: 26083 })
+    expect(sage.atkBreakdown.map(line => `${line.label}:${line.text}`)).toContain('渾身・爆波:288,000')
 
     // 小小真嗣：沒有一般目標屬性，但終結使徒仍對使徒敵人生效。
     const eva = computeAbilityBoost(level(402, 0))
@@ -133,14 +146,28 @@ describe('compare metrics', () => {
     const form = cats[718].forms[1].clone()
     form.level = 50
     const boost = computeAbilityBoost(form)
-    expect(names(boost.hpAbilities)).toEqual(['耐打', '超生命體'])
+    expect(names(boost.hpAbilities)).toEqual(['超生命體', '耐打'])
     expect(names(boost.atkAbilities)).toEqual(['超生命體'])
-    // 老站 Lv50：HP 超生命體・耐打 169,714；攻擊力 超生命體 3,888×3 段 = 11,664；DPS 超生命體 4,068（floor）。
+    // 老站 Lv50：HP 基本 29,700、超生命體 42,428、耐打 118,800、超生命體・耐打 169,714；
+    // 攻擊力 超生命體 3,888×3 段 = 11,664；DPS 超生命體 4,068（floor）。
     expect(boost).toMatchObject({ hp: 169714, atk: 11664, dps: 4068 })
+    expect(boost.hpBreakdown.map(line => `${line.label}:${line.text}`)).toEqual([
+      '超生命體:42,428',
+      '耐打:118,800',
+    ])
+    expect(boost.atkBreakdown).toEqual([])
+    expect(boost.dpsBreakdown).toEqual([])
     const rows = buildValueRows('F')
     const dps = rows.find(row => row.label === 'DPS')!
-    expect(dps.value({ form, abilityBoost: boost } as unknown as ResolvedEntry)).toBe('4068')
-    expect(dps.sub?.({ form, abilityBoost: boost } as unknown as ResolvedEntry)).toBe('基本 2543')
+    const entry718 = { form, abilityBoost: boost } as unknown as ResolvedEntry
+    expect(dps.value(entry718)).toBe('4068')
+    expect(dps.sub?.(entry718)).toBe('基本 2,543')
+    expect(dps.breakdown?.(entry718)).toEqual([])
+    const hp = rows.find(row => row.label === 'HP')!
+    expect(hp.breakdown?.(entry718).map(line => `${line.label}:${line.text}`)).toEqual([
+      '超生命體:42,428',
+      '耐打:118,800',
+    ])
   })
 
   it('includes dodge and weaken in effective HP', async () => {

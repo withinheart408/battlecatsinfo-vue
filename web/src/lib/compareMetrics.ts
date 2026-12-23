@@ -54,12 +54,24 @@ export interface BoostAbility {
   name: string
 }
 
+export interface BoostBreakdownLine {
+  key: string
+  label: string
+  text: string
+  value: number
+  abilities: BoostAbility[]
+}
+
 export interface AbilityBoostStats {
   hp: number
   atk: number
   dps: number
   hpAbilities: BoostAbility[]
   atkAbilities: BoostAbility[]
+  /** 老站式的逐項與組合加成明細（不含作為主值的那一組）。 */
+  hpBreakdown: BoostBreakdownLine[]
+  atkBreakdown: BoostBreakdownLine[]
+  dpsBreakdown: BoostBreakdownLine[]
 }
 
 export interface ResolvedEntry {
@@ -90,6 +102,8 @@ export interface ValueRow {
   tagAbilities?: (entry: ResolvedEntry) => BoostAbility[]
   /** Secondary muted line under the value (e.g. 基本 12,800). */
   sub?: (entry: ResolvedEntry) => string
+  /** Old-site style per-ability and combination breakdown lines. */
+  breakdown?: (entry: ResolvedEntry) => BoostBreakdownLine[]
   /** Extra context appended to the delta tooltip. */
   describe?: (entry: ResolvedEntry) => string
 }
@@ -218,43 +232,41 @@ export function formatAtkType(form: CatForm): string {
 
 const TRAIT_SLAYER_ABILITIES = [AB_BSTHUNT, AB_BAIL, AB_SAGE, AB_KAIJIN] as const
 
-/** Abilities that CatForm.getthp reacts to. */
-const HP_BOOST_ABILITIES = [
-  AB_BSTHUNT,
-  AB_BAIL,
-  AB_SAGE,
-  AB_KAIJIN,
-  AB_WKILL,
-  AB_EKILL,
+/** Old site HP_MULTI_AB (plus 攻擊無效, which its detailed layout also stacks). */
+const HP_COMBO_ABILITIES = new Set<number>([
   AB_GOOD,
   AB_RESIST,
   AB_RESISTS,
-  AB_IMUATK,
   AB_WEAK,
-] as const
-
-/** Abilities that CatForm.gettatks reacts to (塔/善於攻城 is a separate base-only case). */
-const ATK_BOOST_ABILITIES = [
+  AB_IMUATK,
   AB_BSTHUNT,
   AB_BAIL,
+  AB_EKILL,
+  AB_WKILL,
   AB_SAGE,
   AB_KAIJIN,
-  AB_WKILL,
-  AB_EKILL,
+])
+
+/** Old site ATK_MULTI_AB, excluding 塔/善於攻城 which only boosts base attacks. */
+const ATK_COMBO_ABILITIES = new Set<number>([
   AB_GOOD,
   AB_MASSIVE,
   AB_MASSIVES,
   AB_STRENGTHEN,
+  AB_SAVAGE,
   AB_CRIT,
-  AB_WAVE,
-  AB_MINIWAVE,
   AB_SURGE,
   AB_MINISURGE,
+  AB_WAVE,
+  AB_MINIWAVE,
   AB_EXPLOSION,
-  AB_SAVAGE,
-] as const
-
-const BOOST_ABILITY_IDS = [...new Set([...HP_BOOST_ABILITIES, ...ATK_BOOST_ABILITIES])]
+  AB_BAIL,
+  AB_BSTHUNT,
+  AB_EKILL,
+  AB_WKILL,
+  AB_SAGE,
+  AB_KAIJIN,
+])
 
 function abilityShortName(abNo: number): string {
   const names = units_scheme?.abilities?.short_names as Record<string, string> | undefined
@@ -270,110 +282,175 @@ function hasTargetTrait(form: CatForm): boolean {
   return Boolean(Number(form.trait) || 0)
 }
 
-function activeSlayer(form: CatForm): number | undefined {
-  return TRAIT_SLAYER_ABILITIES.find(abNo => hasAbility(form, abNo))
-}
-
 function boostAbility(abNo: number): BoostAbility {
   return { abNo, name: abilityShortName(abNo) }
 }
 
-/** Ability ids that actually affect HP (mirrors CatForm.getthp). */
-function hpBoostIds(form: CatForm): number[] {
-  if (hasAbility(form, AB_WKILL)) return [AB_WKILL]
-  if (hasAbility(form, AB_EKILL)) return [AB_EKILL]
+/** Abilities of this form that participate in the given stat, in form.ab order. */
+function comboAbilityIds(form: CatForm, stat: 'hp' | 'atk'): number[] {
+  const targetTrait = hasTargetTrait(form)
   const ids: number[] = []
-  if (hasTargetTrait(form)) {
-    if (hasAbility(form, AB_RESIST)) ids.push(AB_RESIST)
-    else if (hasAbility(form, AB_RESISTS)) ids.push(AB_RESISTS)
-    else if (hasAbility(form, AB_GOOD)) ids.push(AB_GOOD)
-    if (hasAbility(form, AB_IMUATK)) ids.push(AB_IMUATK)
-    if (hasAbility(form, AB_WEAK)) ids.push(AB_WEAK)
+  for (const raw of Object.keys(form.ab ?? {})) {
+    const id = Number(raw)
+    if (stat === 'hp') {
+      if (!HP_COMBO_ABILITIES.has(id)) continue
+      if (
+        !targetTrait &&
+        (id === AB_GOOD || id === AB_RESIST || id === AB_RESISTS || id === AB_IMUATK || id === AB_WEAK)
+      ) {
+        continue
+      }
+    } else {
+      if (!ATK_COMBO_ABILITIES.has(id)) continue
+      if (!targetTrait && (id === AB_GOOD || id === AB_MASSIVE || id === AB_MASSIVES)) continue
+    }
+    ids.push(id)
   }
-  const slayer = activeSlayer(form)
-  if (slayer !== undefined) ids.push(slayer)
   return ids
 }
 
-/** Ability ids that actually affect attack/DPS (mirrors CatForm.gettatks). */
-function atkBoostIds(form: CatForm): number[] {
-  const ids: number[] = []
-  const slayer = activeSlayer(form)
-  if (slayer !== undefined) ids.push(slayer)
-  if (hasAbility(form, AB_EKILL)) ids.push(AB_EKILL)
-  else if (hasAbility(form, AB_WKILL)) ids.push(AB_WKILL)
-  else if (hasTargetTrait(form)) {
-    if (hasAbility(form, AB_MASSIVE)) ids.push(AB_MASSIVE)
-    else if (hasAbility(form, AB_MASSIVES)) ids.push(AB_MASSIVES)
-    else if (hasAbility(form, AB_GOOD)) ids.push(AB_GOOD)
+function combinations(ids: number[]): number[][] {
+  const out: number[][] = []
+  for (let mask = 1; mask < 1 << ids.length; mask++) {
+    const combo: number[] = []
+    for (let i = 0; i < ids.length; i++) {
+      if (mask & (1 << i)) combo.push(ids[i])
+    }
+    out.push(combo)
   }
-  if (hasAbility(form, AB_STRENGTHEN)) ids.push(AB_STRENGTHEN)
-  if (hasAbility(form, AB_CRIT)) ids.push(AB_CRIT)
-  if (hasAbility(form, AB_WAVE)) ids.push(AB_WAVE)
-  else if (hasAbility(form, AB_MINIWAVE)) ids.push(AB_MINIWAVE)
-  if (hasAbility(form, AB_SURGE)) ids.push(AB_SURGE)
-  else if (hasAbility(form, AB_MINISURGE)) ids.push(AB_MINISURGE)
-  if (hasAbility(form, AB_EXPLOSION)) ids.push(AB_EXPLOSION)
-  if (hasAbility(form, AB_SAVAGE)) ids.push(AB_SAVAGE)
-  return ids
+  return out
+}
+
+/** Mirrors the legacy updateHpBaha impossible-combination rules. */
+function isValidHpCombo(form: CatForm, filter: Set<number>): boolean {
+  if (
+    (filter.has(AB_EKILL) || filter.has(AB_WKILL)) &&
+    (filter.has(AB_GOOD) ||
+      filter.has(AB_RESIST) ||
+      filter.has(AB_RESISTS) ||
+      filter.has(AB_BSTHUNT) ||
+      filter.has(AB_BAIL) ||
+      filter.has(AB_SAGE))
+  ) {
+    return false
+  }
+  const count = TRAIT_SLAYER_ABILITIES.filter(id => filter.has(id)).length
+  if (count > 1) return false
+  if (count && (filter.has(AB_IMUATK) || filter.has(AB_WEAK))) {
+    const hasGood = filter.has(AB_GOOD) || filter.has(AB_RESIST) || filter.has(AB_RESISTS)
+    if (!hasGood && (hasAbility(form, AB_GOOD) || hasAbility(form, AB_RESIST) || hasAbility(form, AB_RESISTS))) {
+      return false
+    }
+  }
+  return true
+}
+
+/** Mirrors the legacy updateAtkBaha impossible-combination rules. */
+function isValidAtkCombo(filter: Set<number>): boolean {
+  if (
+    (filter.has(AB_EKILL) || filter.has(AB_WKILL)) &&
+    (filter.has(AB_GOOD) ||
+      filter.has(AB_MASSIVE) ||
+      filter.has(AB_MASSIVES) ||
+      filter.has(AB_BSTHUNT) ||
+      filter.has(AB_BAIL) ||
+      filter.has(AB_SAGE))
+  ) {
+    return false
+  }
+  const count = TRAIT_SLAYER_ABILITIES.filter(id => filter.has(id)).length
+  return count <= 1
+}
+
+function sumFloored(values: number[]): number {
+  return values.reduce((sum, x) => sum + floor(x), 0)
+}
+
+function hpValue(form: CatForm, filter: Set<number>): number {
+  return floor(form.getthp({ traits: TRAIT_ALL, filter }))
+}
+
+function attackValues(form: CatForm, filter: Set<number>, mode: 'max' | 'expected'): number[] {
+  return form.gettatks({
+    traits: TRAIT_ALL ^ TB_INFN,
+    filter,
+    mode,
+    metal: false,
+  }) as number[]
+}
+
+function lineFor(combo: number[], value: number): BoostBreakdownLine {
+  const abilities = combo.map(boostAbility)
+  const label = abilities.map(ability => ability.name).join('・')
+  return { key: combo.join('-'), label, text: numStr(value), value, abilities }
+}
+
+function summarizeLines(
+  lines: BoostBreakdownLine[],
+  base: number,
+): { value: number; abilities: BoostAbility[]; breakdown: BoostBreakdownLine[] } {
+  if (!lines.length) {
+    return { value: floor(base), abilities: [], breakdown: [] }
+  }
+  let best = lines[0]
+  for (const line of lines) {
+    if (line.value > best.value || (line.value === best.value && line.abilities.length > best.abilities.length)) {
+      best = line
+    }
+  }
+  return {
+    value: best.value,
+    abilities: best.abilities,
+    breakdown: lines.filter(line => line.key !== best.key),
+  }
 }
 
 /**
- * Combat stats with this cat's relevant abilities applied: trait-boosted
- * HP/attack/DPS (assuming the enemy matches the targeted traits) plus wave,
- * surge, explosion, critical, savage and strengthen effects. Attack uses the
- * max roll; DPS uses the expected roll (with trigger chances). Conditional
- * strengthen is counted at full boost, matching the domain calculator.
+ * Combat stats with this cat's relevant abilities applied, mirroring the
+ * legacy site's per-ability and combination breakdown. Attack uses the max
+ * roll; DPS uses the expected roll (with trigger chances); conditional
+ * strengthen is counted at full boost. 塔/善於攻城 stays out of the combined
+ * main value.
  */
 export function computeAbilityBoost(form: CatForm): AbilityBoostStats {
   const baseHp = Number(form.hp) || 0
   const baseAtk = Number(form.atkm) || 0
   const baseDps = Number(form.dps) || 0
-  const hpAbilities = hpBoostIds(form).map(boostAbility)
-  const atkAbilities = atkBoostIds(form).map(boostAbility)
-  if (!hpAbilities.length && !atkAbilities.length) {
-    return {
-      hp: floor(baseHp),
-      atk: floor(baseAtk),
-      dps: floor(baseDps),
-      hpAbilities: [],
-      atkAbilities: [],
-    }
+  const attackF = Number(form.attackF) || 0
+
+  const hpLines: BoostBreakdownLine[] = []
+  const hpIds = comboAbilityIds(form, 'hp')
+  for (const combo of combinations(hpIds)) {
+    const filter = new Set(combo)
+    if (!isValidHpCombo(form, filter)) continue
+    hpLines.push(lineFor(combo, hpValue(form, filter)))
   }
 
-  const filter = new Set<number>()
-  for (const abNo of BOOST_ABILITY_IDS) {
-    if (hasAbility(form, abNo)) filter.add(abNo)
+  const atkLines: BoostBreakdownLine[] = []
+  const dpsLines: BoostBreakdownLine[] = []
+  const atkIds = comboAbilityIds(form, 'atk')
+  for (const combo of combinations(atkIds)) {
+    const filter = new Set(combo)
+    if (!isValidAtkCombo(filter)) continue
+    const atk = sumFloored(attackValues(form, filter, 'max'))
+    const dps = attackF > 0 ? floor((30 * sumFloored(attackValues(form, filter, 'expected'))) / attackF) : baseDps
+    atkLines.push(lineFor(combo, atk))
+    dpsLines.push(lineFor(combo, dps))
   }
 
-  let hp = baseHp
-  let atk = baseAtk
-  let dps = baseDps
-  try {
-    if (hpAbilities.length) hp = form.getthp({ traits: TRAIT_ALL, filter })
-    const attackF = Number(form.attackF) || 0
-    if (atkAbilities.length) {
-      const traits = TRAIT_ALL ^ TB_INFN
-      const maxAtks = form.gettatks({ traits, filter, mode: 'max', metal: false }) as number[]
-      atk = maxAtks.reduce((sum: number, x: number) => sum + floor(x), 0)
-      if (attackF > 0) {
-        const expectedAtks = form.gettatks({ traits, filter, mode: 'expected', metal: false }) as number[]
-        dps = (30 * expectedAtks.reduce((sum: number, x: number) => sum + floor(x), 0)) / attackF
-      }
-    }
-  } catch {
-    // Fall back to base values if a malformed form cannot be calculated.
-    hp = baseHp
-    atk = baseAtk
-    dps = baseDps
-  }
+  const hpSummary = summarizeLines(hpLines, baseHp)
+  const atkSummary = summarizeLines(atkLines, baseAtk)
+  const dpsSummary = summarizeLines(dpsLines, baseDps)
 
   return {
-    hp: floor(hp),
-    atk: floor(atk),
-    dps: floor(dps),
-    hpAbilities,
-    atkAbilities,
+    hp: hpSummary.value,
+    atk: atkSummary.value,
+    dps: dpsSummary.value,
+    hpAbilities: hpSummary.abilities,
+    atkAbilities: atkSummary.abilities,
+    hpBreakdown: hpSummary.breakdown,
+    atkBreakdown: atkSummary.breakdown,
+    dpsBreakdown: dpsSummary.breakdown,
   }
 }
 
@@ -396,6 +473,7 @@ export function buildValueRows(unitMode: string): ValueRow[] {
       tagAbilities: e => abilityBoostOf(e).hpAbilities,
       sub: e =>
         abilityBoostOf(e).hpAbilities.length ? `基本 ${numStr(e.form.hp)}` : '',
+      breakdown: e => abilityBoostOf(e).hpBreakdown,
       describe: e => {
         const boost = abilityBoostOf(e)
         const names = boost.hpAbilities.map(ability => ability.name).join('・')
@@ -417,6 +495,7 @@ export function buildValueRows(unitMode: string): ValueRow[] {
       tagAbilities: e => abilityBoostOf(e).atkAbilities,
       sub: e =>
         abilityBoostOf(e).atkAbilities.length ? `基本 ${numStr(e.form.atkm)}` : '',
+      breakdown: e => abilityBoostOf(e).atkBreakdown,
       describe: e => {
         const boost = abilityBoostOf(e)
         const names = boost.atkAbilities.map(ability => ability.name).join('・')
@@ -437,12 +516,13 @@ export function buildValueRows(unitMode: string): ValueRow[] {
       value: e => String(abilityBoostOf(e).dps),
       tagAbilities: e => abilityBoostOf(e).atkAbilities,
       sub: e =>
-        abilityBoostOf(e).atkAbilities.length ? `基本 ${String(floor(e.form.dps))}` : '',
+        abilityBoostOf(e).atkAbilities.length ? `基本 ${numStr(floor(e.form.dps))}` : '',
+      breakdown: e => abilityBoostOf(e).dpsBreakdown,
       describe: e => {
         const boost = abilityBoostOf(e)
         const names = boost.atkAbilities.map(ability => ability.name).join('・')
         return boost.atkAbilities.length
-          ? `${names}；基本 ${String(floor(e.form.dps))}`
+          ? `${names}；基本 ${numStr(floor(e.form.dps))}`
           : '無能力加成，同基本值'
       },
     },

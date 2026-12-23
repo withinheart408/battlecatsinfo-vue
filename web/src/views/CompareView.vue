@@ -372,7 +372,7 @@ onMounted(async () => {
                 <span>長條越長＝越接近同列最佳；粗體數值為該列最佳，下方小字是與最佳的實際差距。</span>
               </p>
               <p v-if="hasAbilityBoosts" class="compare-legend ability-note">
-                <span>HP／攻擊力／DPS 已計入能力加成：敵方屬性符合目標屬性時，套用善攻／大傷／耐打、超獸／超賢者等對屬能力，以及增攻、暴擊、波動／烈波／爆波、渾身、攻擊無效、降攻等效果；增攻以觸發後計算，DPS 按期望值計。小字「基本」為原始數值，數值下方的圖示為生效能力（滑過可看名稱）。</span>
+                <span>HP／攻擊力／DPS 已計入能力加成：敵方屬性符合目標屬性時，套用善攻／大傷／耐打、超獸／超賢者等對屬能力，以及增攻、暴擊、波動／烈波／爆波、渾身、攻擊無效、降攻等效果；增攻以觸發後計算，DPS 按期望值計。主值取最高組合；下方「基本」為原始數值，逐列為各能力與組合的加成值（與舊站算法一致）；數值下方的圖示為生效能力（滑過可看名稱）。</span>
               </p>
             </div>
           </details>
@@ -477,6 +477,12 @@ onMounted(async () => {
                         >{{ statFor(row, entry).note }}</span>
                       </template>
                       <span v-if="row.sub && row.sub(entry)" class="base-sub">{{ row.sub(entry) }}</span>
+                      <div v-if="row.breakdown && row.breakdown(entry).length" class="breakdown-lines">
+                        <div v-for="line in row.breakdown(entry)" :key="line.key" class="breakdown-line">
+                          <span class="breakdown-label">{{ line.label }}</span>
+                          <span class="breakdown-val">{{ line.text }}</span>
+                        </div>
+                      </div>
                     </template>
                     <template v-else>{{ row.value(entry) }}</template>
                   </td>
@@ -982,6 +988,34 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
+.breakdown-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.06rem;
+  margin-top: 0.14rem;
+  padding-top: 0.14rem;
+  border-top: 1px dashed var(--border);
+}
+
+.breakdown-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 0.28em;
+  font-size: 0.6rem;
+  line-height: 1.25;
+}
+
+.breakdown-label {
+  color: var(--text-dim);
+}
+
+.breakdown-val {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .compare-table td {
   overflow-wrap: anywhere;
 }
@@ -1139,6 +1173,15 @@ onMounted(async () => {
   .base-sub {
     margin-top: 0.08rem;
     font-size: 0.6rem;
+  }
+
+  .breakdown-lines {
+    margin-top: 0.1rem;
+    padding-top: 0.1rem;
+  }
+
+  .breakdown-line {
+    font-size: 0.56rem;
   }
 }
 </style>

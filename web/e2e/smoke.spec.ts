@@ -45,8 +45,19 @@ test('compare page includes crit, wave and strengthen in basic stats', async ({ 
   await expect(atk.locator('.num-val')).toHaveText(['25,920', '14,040'])
   await expect(atk.locator('.base-sub')).toHaveText(['基本 10,800', '基本 7,020'])
   const dps = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: /^DPS$/ }) })
-  await expect(dps.locator('.num-val')).toHaveText(['3674', '3370'])
+  await expect(dps.locator('.num-val')).toHaveText(['3673', '3369'])
   await expect(dps.locator('.boost-icon')).toHaveCount(3)
+})
+
+test('compare page shows per-ability and combination breakdown like the legacy site', async ({ page }) => {
+  await page.goto('/compare?forms=452-2,718-1')
+  const hp = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: /^HP$/ }) })
+  await expect(hp.locator('.num-val')).toHaveText(['122,850', '169,714'])
+  await expect(hp.locator('.base-sub')).toHaveText(['基本 17,550', '基本 29,700'])
+  const lastCell = hp.locator('td').nth(1)
+  await expect(lastCell.locator('.breakdown-label')).toHaveText(['超生命體', '耐打'])
+  await expect(lastCell.locator('.breakdown-val')).toHaveText(['42,428', '118,800'])
+  await expect(hp.locator('td').nth(0).locator('.breakdown-line')).toHaveCount(0)
 })
 
 test('compare page gives every compared cat an equal column width', async ({ page }) => {

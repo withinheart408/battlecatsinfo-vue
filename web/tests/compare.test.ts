@@ -206,15 +206,22 @@ describe('compare view', () => {
     expect(atk.findAll('td .boost-tags')[1].findAll('.boost-icon').map(n => n.attributes('alt'))).toEqual([
       '超生命體',
     ])
+    expect(atk.findAll('td')[1].findAll('.breakdown-line').map(n => n.text())).toEqual(['超生命體11,664'])
 
     const hp = rowBy('HP')
     expect(hp.findAll('td .boost-tags')).toHaveLength(2)
     expect(hp.findAll('td .base-sub').map(n => n.text())).toEqual(['基本 17,550', '基本 29,700'])
-    expect(hp.findAll('td')[0].findAll('.breakdown-line')).toHaveLength(0)
+    expect(hp.findAll('td')[0].findAll('.breakdown-line').map(n => n.text())).toEqual([
+      '超耐打122,850',
+    ])
     expect(hp.findAll('td')[1].findAll('.breakdown-line').map(n => n.text())).toEqual([
       '超生命體42,428',
       '耐打118,800',
+      '超生命體・耐打169,714',
     ])
+
+    const dps = rowBy('DPS')
+    expect(dps.findAll('td')[1].findAll('.breakdown-line').map(n => n.text())).toEqual(['超生命體4,068'])
 
     const kb = rowBy('KB')
     expect(kb.findAll('td').some(td => td.classes('has-boost-row'))).toBe(false)

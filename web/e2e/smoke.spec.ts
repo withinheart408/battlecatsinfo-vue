@@ -55,9 +55,13 @@ test('compare page shows per-ability and combination breakdown like the legacy s
   await expect(hp.locator('.num-val')).toHaveText(['122,850', '169,714'])
   await expect(hp.locator('.base-sub')).toHaveText(['基本 17,550', '基本 29,700'])
   const lastCell = hp.locator('td').nth(1)
-  await expect(lastCell.locator('.breakdown-label')).toHaveText(['超生命體', '耐打'])
-  await expect(lastCell.locator('.breakdown-val')).toHaveText(['42,428', '118,800'])
-  await expect(hp.locator('td').nth(0).locator('.breakdown-line')).toHaveCount(0)
+  await expect(lastCell.locator('.breakdown-label')).toHaveText(['超生命體', '耐打', '超生命體・耐打'])
+  await expect(lastCell.locator('.breakdown-val')).toHaveText(['42,428', '118,800', '169,714'])
+  await expect(hp.locator('td').nth(0).locator('.breakdown-label')).toHaveText(['超耐打'])
+  const atk = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: '攻擊力' }) })
+  await expect(atk.locator('td').nth(1).locator('.breakdown-line')).toHaveText(['超生命體11,664'])
+  const dps = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: /^DPS$/ }) })
+  await expect(dps.locator('td').nth(1).locator('.breakdown-line')).toHaveText(['超生命體4,068'])
 })
 
 test('compare page gives every compared cat an equal column width', async ({ page }) => {

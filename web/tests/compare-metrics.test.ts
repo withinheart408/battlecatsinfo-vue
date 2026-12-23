@@ -97,10 +97,12 @@ describe('compare metrics', () => {
     expect(island.atkBreakdown.map(line => `${line.label}:${line.text}`)).toEqual([
       '暴擊:23,040',
       '善攻:20,736',
+      '暴擊・善攻:41,472',
     ])
     expect(island.dpsBreakdown.map(line => `${line.label}:${line.text}`)).toEqual([
       '暴擊:6,650',
       '善攻:11,737',
+      '暴擊・善攻:11,971',
     ])
 
     // 超級偶像萌貓：無目標屬性，只有暴擊 + 小波動。
@@ -124,6 +126,7 @@ describe('compare metrics', () => {
     expect(dancer.atkBreakdown.map(line => `${line.label}:${line.text}`)).toEqual([
       '增攻:17,280',
       '善攻:15,552',
+      '增攻・善攻:31,104',
     ])
 
     // 煉獄無雙・成田甲斐：超賢者 + 爆波 + 渾身；超賢者不依賴 form.trait 的位元。
@@ -154,20 +157,24 @@ describe('compare metrics', () => {
     expect(boost.hpBreakdown.map(line => `${line.label}:${line.text}`)).toEqual([
       '超生命體:42,428',
       '耐打:118,800',
+      '超生命體・耐打:169,714',
     ])
-    expect(boost.atkBreakdown).toEqual([])
-    expect(boost.dpsBreakdown).toEqual([])
+    expect(boost.atkBreakdown.map(line => `${line.label}:${line.text}`)).toEqual(['超生命體:11,664'])
+    expect(boost.dpsBreakdown.map(line => `${line.label}:${line.text}`)).toEqual(['超生命體:4,068'])
     const rows = buildValueRows('F')
     const dps = rows.find(row => row.label === 'DPS')!
     const entry718 = { form, abilityBoost: boost } as unknown as ResolvedEntry
     expect(dps.value(entry718)).toBe('4068')
     expect(dps.sub?.(entry718)).toBe('基本 2,543')
-    expect(dps.breakdown?.(entry718)).toEqual([])
+    expect(dps.breakdown?.(entry718).map(line => `${line.label}:${line.text}`)).toEqual(['超生命體:4,068'])
     const hp = rows.find(row => row.label === 'HP')!
     expect(hp.breakdown?.(entry718).map(line => `${line.label}:${line.text}`)).toEqual([
       '超生命體:42,428',
       '耐打:118,800',
+      '超生命體・耐打:169,714',
     ])
+    const atk = rows.find(row => row.label === '攻擊力')!
+    expect(atk.breakdown?.(entry718).map(line => `${line.label}:${line.text}`)).toEqual(['超生命體:11,664'])
   })
 
   it('includes dodge and weaken in effective HP', async () => {

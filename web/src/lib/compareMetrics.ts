@@ -68,7 +68,7 @@ export interface AbilityBoostStats {
   dps: number
   hpAbilities: BoostAbility[]
   atkAbilities: BoostAbility[]
-  /** 老站式的逐項與組合加成明細（不含作為主值的那一組）。 */
+  /** 老站式的逐項與組合加成明細（含主值那一組，與老站逐行一致）。 */
   hpBreakdown: BoostBreakdownLine[]
   atkBreakdown: BoostBreakdownLine[]
   dpsBreakdown: BoostBreakdownLine[]
@@ -401,7 +401,7 @@ function summarizeLines(
   return {
     value: best.value,
     abilities: best.abilities,
-    breakdown: lines.filter(line => line.key !== best.key),
+    breakdown: lines,
   }
 }
 

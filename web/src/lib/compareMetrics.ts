@@ -2,17 +2,37 @@
 import {
   displayRange,
   displaySpeed,
+  floor,
   numStr,
   numStrT,
   numStrX,
   round,
 } from '@/domain/generated/common.mjs'
 import {
+  AB_BAIL,
+  AB_BSTHUNT,
+  AB_EKILL,
+  AB_GOOD,
+  AB_KAIJIN,
+  AB_MASSIVE,
+  AB_MASSIVES,
+  AB_RESIST,
+  AB_RESISTS,
+  AB_SAGE,
+  AB_WKILL,
   ATK_KB_REVENGE,
   ATK_LD,
   ATK_OMNI,
   ATK_RANGE,
+  TB_BARON,
+  TB_BEAST,
   TB_DEMON,
+  TB_EVA,
+  TB_INFN,
+  TB_KAIJIN,
+  TB_SAGE,
+  TB_WITCH,
+  TRAIT_ALL,
   units_scheme,
 } from '@/domain/generated/unit.mjs'
 import type { Cat, CatForm } from '@/domain/generated/unit.mjs'
@@ -23,6 +43,14 @@ export interface IconItem {
   text?: string
   abNo?: number
   super?: boolean
+}
+
+export interface TraitBoostStats {
+  hp: number
+  atk: number
+  dps: number
+  hpLabels: string[]
+  atkLabels: string[]
 }
 
 export interface ResolvedEntry {
@@ -36,6 +64,7 @@ export interface ResolvedEntry {
   resists: IconItem[]
   immunes: IconItem[]
   talents: IconItem[]
+  traitBoost?: TraitBoostStats
 }
 
 export interface ValueRow {
@@ -48,6 +77,10 @@ export interface ValueRow {
   gapLabel?: string
   formatGap?: (diff: number) => string
   value: (entry: ResolvedEntry) => string
+  /** Short ability names shown under the value (e.g. 善攻). */
+  tag?: (entry: ResolvedEntry) => string
+  /** Extra context appended to the delta tooltip. */
+  describe?: (entry: ResolvedEntry) => string
 }
 
 export interface StatCell {
@@ -172,6 +205,148 @@ export function formatAtkType(form: CatForm): string {
   return parts.join('・')
 }
 
+const TRAIT_TARGET_BITS: Record<number, number> = {
+  [AB_EKILL]: TB_EVA,
+  [AB_WKILL]: TB_WITCH,
+  [AB_BSTHUNT]: TB_BEAST,
+  [AB_BAIL]: TB_BARON,
+  [AB_SAGE]: TB_SAGE,
+  [AB_KAIJIN]: TB_KAIJIN,
+}
+
+const TRAIT_BOOST_ABILITIES = [
+  AB_GOOD,
+  AB_RESIST,
+  AB_RESISTS,
+  AB_MASSIVE,
+  AB_MASSIVES,
+  AB_BAIL,
+  AB_BSTHUNT,
+  AB_WKILL,
+  AB_EKILL,
+  AB_SAGE,
+  AB_KAIJIN,
+] as const
+
+function abilityShortName(abNo: number): string {
+  const names = units_scheme?.abilities?.short_names as Record<string, string> | undefined
+  return names?.[String(abNo)] ?? `能力 ${abNo}`
+}
+
+/**
+ * A trait ability only counts as "對屬" when the cat actually targets the
+ * matching enemy trait (e.g. 超獸特效 -> 超獸, 終結魔女 -> 魔女).
+ */
+function hasTraitAbility(form: CatForm, abNo: number): boolean {
+  const mask = Number(form.trait) || 0
+  if (!mask || !form.ab || !Object.hasOwn(form.ab, abNo)) return false
+  const bit = TRAIT_TARGET_BITS[abNo]
+  return bit === undefined || Boolean(mask & bit)
+}
+
+/** Ability labels that actually affect HP (mirrors CatForm.getthp priority). */
+function hpTraitLabels(form: CatForm): string[] {
+  if (!(Number(form.trait) || 0)) return []
+  if (hasTraitAbility(form, AB_WKILL)) return [abilityShortName(AB_WKILL)]
+  if (hasTraitAbility(form, AB_EKILL)) return [abilityShortName(AB_EKILL)]
+  const ids: number[] = []
+  if (hasTraitAbility(form, AB_RESIST)) ids.push(AB_RESIST)
+  else if (hasTraitAbility(form, AB_RESISTS)) ids.push(AB_RESISTS)
+  else if (hasTraitAbility(form, AB_GOOD)) ids.push(AB_GOOD)
+  for (const abNo of [AB_BSTHUNT, AB_BAIL, AB_SAGE, AB_KAIJIN]) {
+    if (hasTraitAbility(form, abNo)) {
+      ids.push(abNo)
+      break
+    }
+  }
+  return ids.map(abilityShortName)
+}
+
+/** Ability labels that actually affect attack (mirrors CatForm.gettatks priority). */
+function atkTraitLabels(form: CatForm): string[] {
+  if (!(Number(form.trait) || 0)) return []
+  const ids: number[] = []
+  for (const abNo of [AB_BSTHUNT, AB_BAIL, AB_SAGE, AB_KAIJIN]) {
+    if (hasTraitAbility(form, abNo)) {
+      ids.push(abNo)
+      break
+    }
+  }
+  if (hasTraitAbility(form, AB_EKILL)) {
+    ids.push(AB_EKILL)
+  } else if (hasTraitAbility(form, AB_WKILL)) {
+    ids.push(AB_WKILL)
+  } else if (hasTraitAbility(form, AB_MASSIVE)) {
+    ids.push(AB_MASSIVE)
+  } else if (hasTraitAbility(form, AB_MASSIVES)) {
+    ids.push(AB_MASSIVES)
+  } else if (hasTraitAbility(form, AB_GOOD)) {
+    ids.push(AB_GOOD)
+  }
+  return ids.map(abilityShortName)
+}
+
+/**
+ * Stats when the enemy's trait matches what this cat's trait abilities target.
+ * Only trait-dependent abilities are passed to the domain calculator so other
+ * effects (wave, crit, strengthen, ...) do not leak into the raw comparison.
+ */
+export function computeTraitBoost(form: CatForm): TraitBoostStats {
+  const baseHp = Number(form.hp) || 0
+  const baseAtk = Number(form.atkm) || 0
+  const baseDps = Number(form.dps) || 0
+  const hpLabels = hpTraitLabels(form)
+  const atkLabels = atkTraitLabels(form)
+  if (!hpLabels.length && !atkLabels.length) {
+    return {
+      hp: floor(baseHp),
+      atk: floor(baseAtk),
+      dps: round(baseDps),
+      hpLabels: [],
+      atkLabels: [],
+    }
+  }
+
+  const filter = new Set<number>()
+  for (const abNo of TRAIT_BOOST_ABILITIES) {
+    if (hasTraitAbility(form, abNo)) filter.add(abNo)
+  }
+
+  let hp = baseHp
+  let atk = baseAtk
+  let dps = baseDps
+  try {
+    if (hpLabels.length) hp = form.getthp({ traits: TRAIT_ALL, filter })
+    const attackF = Number(form.attackF) || 0
+    if (atkLabels.length) {
+      const traits = TRAIT_ALL ^ TB_INFN
+      const maxAtks = form.gettatks({ traits, filter, mode: 'max', metal: false }) as number[]
+      atk = maxAtks.reduce((sum: number, x: number) => sum + x, 0)
+      if (attackF > 0) {
+        const expectedAtks = form.gettatks({ traits, filter, mode: 'expected', metal: false }) as number[]
+        dps = (30 * expectedAtks.reduce((sum: number, x: number) => sum + floor(x), 0)) / attackF
+      }
+    }
+  } catch {
+    // Fall back to base values if a malformed form cannot be calculated.
+    hp = baseHp
+    atk = baseAtk
+    dps = baseDps
+  }
+
+  return {
+    hp: floor(hp),
+    atk: floor(atk),
+    dps: round(dps),
+    hpLabels,
+    atkLabels,
+  }
+}
+
+export function traitBoostOf(entry: ResolvedEntry): TraitBoostStats {
+  return entry.traitBoost ?? computeTraitBoost(entry.form)
+}
+
 export function buildValueRows(unitMode: string): ValueRow[] {
   return [
     {
@@ -239,6 +414,60 @@ export function buildValueRows(unitMode: string): ValueRow[] {
       gapLabel: '慢',
       formatGap: d => displaySpeed(d),
       value: e => displaySpeed(e.form.speed),
+    },
+    {
+      group: '對屬數值',
+      label: '對屬 HP',
+      numeric: true,
+      raw: e => traitBoostOf(e).hp,
+      better: 'max',
+      bestLabel: '最高',
+      gapLabel: '少',
+      formatGap: d => numStr(d),
+      value: e => numStr(traitBoostOf(e).hp),
+      tag: e => traitBoostOf(e).hpLabels.join('・'),
+      describe: e => {
+        const boost = traitBoostOf(e)
+        return boost.hpLabels.length
+          ? `${boost.hpLabels.join('・')}；基本 ${numStr(e.form.hp)}`
+          : '無對屬加成，同基本值'
+      },
+    },
+    {
+      group: '對屬數值',
+      label: '對屬攻擊力',
+      numeric: true,
+      raw: e => traitBoostOf(e).atk,
+      better: 'max',
+      bestLabel: '最高',
+      gapLabel: '少',
+      formatGap: d => numStr(d),
+      value: e => numStr(traitBoostOf(e).atk),
+      tag: e => traitBoostOf(e).atkLabels.join('・'),
+      describe: e => {
+        const boost = traitBoostOf(e)
+        return boost.atkLabels.length
+          ? `${boost.atkLabels.join('・')}；基本 ${numStr(e.form.atkm)}`
+          : '無對屬加成，同基本值'
+      },
+    },
+    {
+      group: '對屬數值',
+      label: '對屬 DPS',
+      numeric: true,
+      raw: e => traitBoostOf(e).dps,
+      better: 'max',
+      bestLabel: '最高',
+      gapLabel: '少',
+      formatGap: d => numStr(d),
+      value: e => String(traitBoostOf(e).dps),
+      tag: e => traitBoostOf(e).atkLabels.join('・'),
+      describe: e => {
+        const boost = traitBoostOf(e)
+        return boost.atkLabels.length
+          ? `${boost.atkLabels.join('・')}；基本 ${String(round(e.form.dps))}`
+          : '無對屬加成，同基本值'
+      },
     },
     {
       group: '戰鬥參數',
@@ -336,6 +565,9 @@ export function computeStatMap(
       const width = same ? 100 : value > 0 ? Math.min(100, Math.max(3, ratio * 100)) : 0
       const gapText = row.formatGap ? row.formatGap(diff) : String(round(diff))
       const bestEntry = entries[values.indexOf(bestValue)]
+      const detail = row.describe?.(entry)
+      const valueText = `${row.value(entry)}${detail ? `（${detail}）` : ''}`
+      const bestValueText = `${row.value(bestEntry)}${row.describe ? `（${row.describe(bestEntry)}）` : ''}`
       const note = same
         ? '相同'
         : isBest
@@ -348,10 +580,10 @@ export function computeStatMap(
         width: round(width, 1),
         note,
         title: same
-          ? `${row.label}：${row.value(entry)}（相同）`
+          ? `${row.label}：${valueText}（相同）`
           : isBest
-            ? `${row.label}：${row.value(entry)}（${bestLabel}）`
-            : `${row.label}：${row.value(entry)}；與最佳 ${row.value(bestEntry)} 相差 ${gapText}（${sign}${formatPct(pct)}%）`,
+            ? `${row.label}：${valueText}（${bestLabel}）`
+            : `${row.label}：${valueText}；與最佳 ${bestValueText} 相差 ${gapText}（${sign}${formatPct(pct)}%）`,
       })
     })
     map.set(`${row.group}|${row.label}`, cells)

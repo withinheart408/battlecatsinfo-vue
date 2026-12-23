@@ -9,6 +9,17 @@ test('compare search uses pinyin dictionary from the Vite bundle', async ({ page
   await expect(page.locator('.add-results-wrap .add-count')).toContainText('全部列出')
 })
 
+test('compare page shows trait-boosted stats with active ability tags', async ({ page }) => {
+  await page.goto('/compare?forms=2-2,283-0')
+  const traitHp = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: '對屬 HP' }) })
+  await expect(traitHp).toContainText('32,000')
+  await expect(traitHp.locator('.trait-tag')).toHaveText(['善攻', '耐打'])
+  const traitAtk = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: '對屬攻擊力' }) })
+  await expect(traitAtk.locator('.trait-tag')).toHaveText(['善攻', '大傷'])
+  await expect(page.locator('tbody')).toContainText('對屬數值')
+  await expect(page.locator('.trait-note')).toContainText('敵方屬性符合該貓目標屬性時')
+})
+
 test('cat search matches simplified query and includes summoned spirits', async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem('hansCrossSearch', '1'))
   await page.goto('/cats')

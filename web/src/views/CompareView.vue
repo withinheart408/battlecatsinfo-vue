@@ -7,6 +7,7 @@ import {
   abilityList,
   buildValueRows,
   computeStatMap,
+  computeTraitBoost,
   immuneList,
   resistList,
   talentList,
@@ -231,6 +232,7 @@ const resolved = computed<ResolvedEntry[]>(() => {
       resists: resistList(form),
       immunes: immuneList(form),
       talents: talentList(cat),
+      traitBoost: computeTraitBoost(form),
     })
   }
   return out
@@ -241,10 +243,16 @@ const hasAbilities = computed(() => resolved.value.some(entry => entry.abilities
 const hasResists = computed(() => resolved.value.some(entry => entry.resists.length > 0))
 const hasImmunes = computed(() => resolved.value.some(entry => entry.immunes.length > 0))
 const hasTalents = computed(() => resolved.value.some(entry => entry.talents.length > 0))
+const hasTraitBoosts = computed(() =>
+  resolved.value.some(entry =>
+    Boolean(entry.traitBoost?.hpLabels.length || entry.traitBoost?.atkLabels.length),
+  ),
+)
 
 const valueRows = computed<ValueRow[]>(() => {
   void prefs.version
-  return buildValueRows(prefs.unit)
+  const rows = buildValueRows(prefs.unit)
+  return hasTraitBoosts.value ? rows : rows.filter(row => row.group !== '對屬數值')
 })
 
 const statMap = computed(() => computeStatMap(resolved.value, valueRows.value))
@@ -282,7 +290,7 @@ onMounted(async () => {
     <header class="page-head compare-head">
       <div>
         <h1>貓咪比較</h1>
-        <p class="muted">最多並排比較 4 隻貓咪；調整等級後數值會即時更新，也能比較型態、能力與本能。</p>
+        <p class="muted">最多並排比較 4 隻貓咪；調整等級後基本與對屬數值會即時更新，也能比較型態、能力與本能。</p>
       </div>
       <div class="head-actions">
         <NButton v-if="resolved.length" size="small" secondary @click="clearAll">清除全部</NButton>
@@ -357,6 +365,9 @@ onMounted(async () => {
           <span class="legend-swatch" aria-hidden="true"></span>
           <span>長條越長＝越接近同列最佳；粗體數值為該列最佳，下方小字是與最佳的實際差距。</span>
         </p>
+        <p v-if="hasTraitBoosts" class="compare-legend trait-note muted small">
+          <span>對屬數值＝敵方屬性符合該貓目標屬性時，套用善攻／超大傷害／耐打等能力後的數值；標籤為生效能力。</span>
+        </p>
 
         <div class="compare-wrap">
           <table class="compare-table" :style="{ '--cols': resolved.length }">
@@ -411,6 +422,7 @@ onMounted(async () => {
                   <td v-for="entry in resolved" :key="entry.key" :class="{ 'num-cell': row.numeric }">
                     <template v-if="row.numeric && row.raw">
                       <span class="num-val" :class="{ best: statFor(row, entry).best }">{{ row.value(entry) }}</span>
+                      <span v-if="row.tag && row.tag(entry)" class="trait-tag">{{ row.tag(entry) }}</span>
                       <template v-if="resolved.length > 1">
                         <div class="stat-bar" aria-hidden="true">
                           <span
@@ -851,6 +863,24 @@ onMounted(async () => {
   font-weight: 400;
 }
 
+.trait-note {
+  margin-top: -0.25rem;
+  align-items: flex-start;
+}
+
+.trait-tag {
+  display: inline-block;
+  margin-top: 0.14rem;
+  padding: 0.02rem 0.3rem;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: normal;
+}
+
 .compare-table td {
   overflow-wrap: anywhere;
 }
@@ -972,6 +1002,10 @@ onMounted(async () => {
 
   .stat-delta {
     font-size: 0.64rem;
+  }
+
+  .trait-tag {
+    font-size: 0.62rem;
   }
 }
 </style>

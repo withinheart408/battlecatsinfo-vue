@@ -134,6 +134,28 @@ describe('compare view', () => {
     expect(preRow.findAll('.stat-bar-fill.best')).toHaveLength(0)
   })
 
+  it('shows trait-boosted stats with active ability tags', async () => {
+    const { wrapper } = await mountAt('/compare?forms=0-0,1-0')
+    expect(wrapper.text()).not.toContain('對屬 HP')
+
+    const boosted = await mountAt('/compare?forms=2-2,283-0')
+    const rowBy = (label: string) =>
+      boosted.wrapper.findAll('tbody tr').find(tr => tr.find('th').text() === label)!
+
+    const hp = rowBy('對屬 HP')
+    const atk = rowBy('對屬攻擊力')
+    const dps = rowBy('對屬 DPS')
+    expect(hp.findAll('.trait-tag').map(n => n.text())).toEqual(['善攻', '耐打'])
+    expect(atk.findAll('.trait-tag').map(n => n.text())).toEqual(['善攻', '大傷'])
+    expect(dps.findAll('.trait-tag').map(n => n.text())).toEqual(['善攻', '大傷'])
+
+    const baseHp = rowBy('HP').findAll('td')[0].find('.num-val').text()
+    const boostedHp = hp.findAll('td')[0].find('.num-val').text()
+    expect(Number(boostedHp.replace(/,/g, ''))).toBeGreaterThan(Number(baseHp.replace(/,/g, '')))
+    expect(boosted.wrapper.findAll('.group-row').map(n => n.text())).toContain('對屬數值')
+    expect(boosted.wrapper.text()).toContain('對屬數值＝')
+  })
+
   it('cat search shows the compare tray and links to /compare', async () => {
     const { wrapper, router } = await mountAt('/cats?form=5')
     const btn = wrapper.find('.compare-btn')

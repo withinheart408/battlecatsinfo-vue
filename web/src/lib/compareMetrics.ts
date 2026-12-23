@@ -11,27 +11,31 @@ import {
 import {
   AB_BAIL,
   AB_BSTHUNT,
+  AB_CRIT,
   AB_EKILL,
+  AB_EXPLOSION,
   AB_GOOD,
+  AB_IMUATK,
   AB_KAIJIN,
   AB_MASSIVE,
   AB_MASSIVES,
+  AB_MINIWAVE,
+  AB_MINISURGE,
   AB_RESIST,
   AB_RESISTS,
   AB_SAGE,
+  AB_SAVAGE,
+  AB_STRENGTHEN,
+  AB_SURGE,
+  AB_WAVE,
+  AB_WEAK,
   AB_WKILL,
   ATK_KB_REVENGE,
   ATK_LD,
   ATK_OMNI,
   ATK_RANGE,
-  TB_BARON,
-  TB_BEAST,
   TB_DEMON,
-  TB_EVA,
   TB_INFN,
-  TB_KAIJIN,
-  TB_SAGE,
-  TB_WITCH,
   TRAIT_ALL,
   units_scheme,
 } from '@/domain/generated/unit.mjs'
@@ -45,7 +49,7 @@ export interface IconItem {
   super?: boolean
 }
 
-export interface TraitBoostStats {
+export interface AbilityBoostStats {
   hp: number
   atk: number
   dps: number
@@ -64,7 +68,7 @@ export interface ResolvedEntry {
   resists: IconItem[]
   immunes: IconItem[]
   talents: IconItem[]
-  traitBoost?: TraitBoostStats
+  abilityBoost?: AbilityBoostStats
 }
 
 export interface ValueRow {
@@ -205,98 +209,117 @@ export function formatAtkType(form: CatForm): string {
   return parts.join('・')
 }
 
-const TRAIT_TARGET_BITS: Record<number, number> = {
-  [AB_EKILL]: TB_EVA,
-  [AB_WKILL]: TB_WITCH,
-  [AB_BSTHUNT]: TB_BEAST,
-  [AB_BAIL]: TB_BARON,
-  [AB_SAGE]: TB_SAGE,
-  [AB_KAIJIN]: TB_KAIJIN,
-}
+const TRAIT_SLAYER_ABILITIES = [AB_BSTHUNT, AB_BAIL, AB_SAGE, AB_KAIJIN] as const
 
-const TRAIT_BOOST_ABILITIES = [
+/** Abilities that CatForm.getthp reacts to. */
+const HP_BOOST_ABILITIES = [
+  AB_BSTHUNT,
+  AB_BAIL,
+  AB_SAGE,
+  AB_KAIJIN,
+  AB_WKILL,
+  AB_EKILL,
   AB_GOOD,
   AB_RESIST,
   AB_RESISTS,
-  AB_MASSIVE,
-  AB_MASSIVES,
-  AB_BAIL,
+  AB_IMUATK,
+  AB_WEAK,
+] as const
+
+/** Abilities that CatForm.gettatks reacts to (塔/善於攻城 is a separate base-only case). */
+const ATK_BOOST_ABILITIES = [
   AB_BSTHUNT,
-  AB_WKILL,
-  AB_EKILL,
+  AB_BAIL,
   AB_SAGE,
   AB_KAIJIN,
+  AB_WKILL,
+  AB_EKILL,
+  AB_GOOD,
+  AB_MASSIVE,
+  AB_MASSIVES,
+  AB_STRENGTHEN,
+  AB_CRIT,
+  AB_WAVE,
+  AB_MINIWAVE,
+  AB_SURGE,
+  AB_MINISURGE,
+  AB_EXPLOSION,
+  AB_SAVAGE,
 ] as const
+
+const BOOST_ABILITY_IDS = [...new Set([...HP_BOOST_ABILITIES, ...ATK_BOOST_ABILITIES])]
 
 function abilityShortName(abNo: number): string {
   const names = units_scheme?.abilities?.short_names as Record<string, string> | undefined
   return names?.[String(abNo)] ?? `能力 ${abNo}`
 }
 
-/**
- * A trait ability only counts as "對屬" when the cat actually targets the
- * matching enemy trait (e.g. 超獸特效 -> 超獸, 終結魔女 -> 魔女).
- */
-function hasTraitAbility(form: CatForm, abNo: number): boolean {
-  const mask = Number(form.trait) || 0
-  if (!mask || !form.ab || !Object.hasOwn(form.ab, abNo)) return false
-  const bit = TRAIT_TARGET_BITS[abNo]
-  return bit === undefined || Boolean(mask & bit)
+function hasAbility(form: CatForm, abNo: number): boolean {
+  return Boolean(form.ab && Object.hasOwn(form.ab, abNo))
 }
 
-/** Ability labels that actually affect HP (mirrors CatForm.getthp priority). */
-function hpTraitLabels(form: CatForm): string[] {
-  if (!(Number(form.trait) || 0)) return []
-  if (hasTraitAbility(form, AB_WKILL)) return [abilityShortName(AB_WKILL)]
-  if (hasTraitAbility(form, AB_EKILL)) return [abilityShortName(AB_EKILL)]
+/** Strong/Resist/Massive and dodge/weaken only trigger when the cat targets a trait. */
+function hasTargetTrait(form: CatForm): boolean {
+  return Boolean(Number(form.trait) || 0)
+}
+
+function activeSlayer(form: CatForm): number | undefined {
+  return TRAIT_SLAYER_ABILITIES.find(abNo => hasAbility(form, abNo))
+}
+
+/** Ability labels that actually affect HP (mirrors CatForm.getthp). */
+function hpBoostLabels(form: CatForm): string[] {
+  if (hasAbility(form, AB_WKILL)) return [abilityShortName(AB_WKILL)]
+  if (hasAbility(form, AB_EKILL)) return [abilityShortName(AB_EKILL)]
   const ids: number[] = []
-  if (hasTraitAbility(form, AB_RESIST)) ids.push(AB_RESIST)
-  else if (hasTraitAbility(form, AB_RESISTS)) ids.push(AB_RESISTS)
-  else if (hasTraitAbility(form, AB_GOOD)) ids.push(AB_GOOD)
-  for (const abNo of [AB_BSTHUNT, AB_BAIL, AB_SAGE, AB_KAIJIN]) {
-    if (hasTraitAbility(form, abNo)) {
-      ids.push(abNo)
-      break
-    }
+  if (hasTargetTrait(form)) {
+    if (hasAbility(form, AB_RESIST)) ids.push(AB_RESIST)
+    else if (hasAbility(form, AB_RESISTS)) ids.push(AB_RESISTS)
+    else if (hasAbility(form, AB_GOOD)) ids.push(AB_GOOD)
+    if (hasAbility(form, AB_IMUATK)) ids.push(AB_IMUATK)
+    if (hasAbility(form, AB_WEAK)) ids.push(AB_WEAK)
   }
+  const slayer = activeSlayer(form)
+  if (slayer !== undefined) ids.push(slayer)
   return ids.map(abilityShortName)
 }
 
-/** Ability labels that actually affect attack (mirrors CatForm.gettatks priority). */
-function atkTraitLabels(form: CatForm): string[] {
-  if (!(Number(form.trait) || 0)) return []
+/** Ability labels that actually affect attack/DPS (mirrors CatForm.gettatks). */
+function atkBoostLabels(form: CatForm): string[] {
   const ids: number[] = []
-  for (const abNo of [AB_BSTHUNT, AB_BAIL, AB_SAGE, AB_KAIJIN]) {
-    if (hasTraitAbility(form, abNo)) {
-      ids.push(abNo)
-      break
-    }
+  const slayer = activeSlayer(form)
+  if (slayer !== undefined) ids.push(slayer)
+  if (hasAbility(form, AB_EKILL)) ids.push(AB_EKILL)
+  else if (hasAbility(form, AB_WKILL)) ids.push(AB_WKILL)
+  else if (hasTargetTrait(form)) {
+    if (hasAbility(form, AB_MASSIVE)) ids.push(AB_MASSIVE)
+    else if (hasAbility(form, AB_MASSIVES)) ids.push(AB_MASSIVES)
+    else if (hasAbility(form, AB_GOOD)) ids.push(AB_GOOD)
   }
-  if (hasTraitAbility(form, AB_EKILL)) {
-    ids.push(AB_EKILL)
-  } else if (hasTraitAbility(form, AB_WKILL)) {
-    ids.push(AB_WKILL)
-  } else if (hasTraitAbility(form, AB_MASSIVE)) {
-    ids.push(AB_MASSIVE)
-  } else if (hasTraitAbility(form, AB_MASSIVES)) {
-    ids.push(AB_MASSIVES)
-  } else if (hasTraitAbility(form, AB_GOOD)) {
-    ids.push(AB_GOOD)
-  }
+  if (hasAbility(form, AB_STRENGTHEN)) ids.push(AB_STRENGTHEN)
+  if (hasAbility(form, AB_CRIT)) ids.push(AB_CRIT)
+  if (hasAbility(form, AB_WAVE)) ids.push(AB_WAVE)
+  else if (hasAbility(form, AB_MINIWAVE)) ids.push(AB_MINIWAVE)
+  if (hasAbility(form, AB_SURGE)) ids.push(AB_SURGE)
+  else if (hasAbility(form, AB_MINISURGE)) ids.push(AB_MINISURGE)
+  if (hasAbility(form, AB_EXPLOSION)) ids.push(AB_EXPLOSION)
+  if (hasAbility(form, AB_SAVAGE)) ids.push(AB_SAVAGE)
   return ids.map(abilityShortName)
 }
 
 /**
- * Stats when the enemy's trait matches what this cat's trait abilities target.
- * Only trait-dependent abilities are passed to the domain calculator so other
- * effects (wave, crit, strengthen, ...) do not leak into the raw comparison.
+ * Combat stats with this cat's relevant abilities applied: trait-boosted
+ * HP/attack/DPS (assuming the enemy matches the targeted traits) plus wave,
+ * surge, explosion, critical, savage and strengthen effects. Attack uses the
+ * max roll; DPS uses the expected roll (with trigger chances). Conditional
+ * strengthen is counted at full boost, matching the domain calculator.
  */
-export function computeTraitBoost(form: CatForm): TraitBoostStats {
+export function computeAbilityBoost(form: CatForm): AbilityBoostStats {
   const baseHp = Number(form.hp) || 0
   const baseAtk = Number(form.atkm) || 0
   const baseDps = Number(form.dps) || 0
-  const hpLabels = hpTraitLabels(form)
-  const atkLabels = atkTraitLabels(form)
+  const hpLabels = hpBoostLabels(form)
+  const atkLabels = atkBoostLabels(form)
   if (!hpLabels.length && !atkLabels.length) {
     return {
       hp: floor(baseHp),
@@ -308,8 +331,8 @@ export function computeTraitBoost(form: CatForm): TraitBoostStats {
   }
 
   const filter = new Set<number>()
-  for (const abNo of TRAIT_BOOST_ABILITIES) {
-    if (hasTraitAbility(form, abNo)) filter.add(abNo)
+  for (const abNo of BOOST_ABILITY_IDS) {
+    if (hasAbility(form, abNo)) filter.add(abNo)
   }
 
   let hp = baseHp
@@ -343,8 +366,8 @@ export function computeTraitBoost(form: CatForm): TraitBoostStats {
   }
 }
 
-export function traitBoostOf(entry: ResolvedEntry): TraitBoostStats {
-  return entry.traitBoost ?? computeTraitBoost(entry.form)
+export function abilityBoostOf(entry: ResolvedEntry): AbilityBoostStats {
+  return entry.abilityBoost ?? computeAbilityBoost(entry.form)
 }
 
 export function buildValueRows(unitMode: string): ValueRow[] {
@@ -416,57 +439,57 @@ export function buildValueRows(unitMode: string): ValueRow[] {
       value: e => displaySpeed(e.form.speed),
     },
     {
-      group: '對屬數值',
-      label: '對屬 HP',
+      group: '能力加成',
+      label: '加成 HP',
       numeric: true,
-      raw: e => traitBoostOf(e).hp,
+      raw: e => abilityBoostOf(e).hp,
       better: 'max',
       bestLabel: '最高',
       gapLabel: '少',
       formatGap: d => numStr(d),
-      value: e => numStr(traitBoostOf(e).hp),
-      tag: e => traitBoostOf(e).hpLabels.join('・'),
+      value: e => numStr(abilityBoostOf(e).hp),
+      tag: e => abilityBoostOf(e).hpLabels.join('・'),
       describe: e => {
-        const boost = traitBoostOf(e)
+        const boost = abilityBoostOf(e)
         return boost.hpLabels.length
           ? `${boost.hpLabels.join('・')}；基本 ${numStr(e.form.hp)}`
-          : '無對屬加成，同基本值'
+          : '無能力加成，同基本值'
       },
     },
     {
-      group: '對屬數值',
-      label: '對屬攻擊力',
+      group: '能力加成',
+      label: '加成 攻擊力',
       numeric: true,
-      raw: e => traitBoostOf(e).atk,
+      raw: e => abilityBoostOf(e).atk,
       better: 'max',
       bestLabel: '最高',
       gapLabel: '少',
       formatGap: d => numStr(d),
-      value: e => numStr(traitBoostOf(e).atk),
-      tag: e => traitBoostOf(e).atkLabels.join('・'),
+      value: e => numStr(abilityBoostOf(e).atk),
+      tag: e => abilityBoostOf(e).atkLabels.join('・'),
       describe: e => {
-        const boost = traitBoostOf(e)
+        const boost = abilityBoostOf(e)
         return boost.atkLabels.length
           ? `${boost.atkLabels.join('・')}；基本 ${numStr(e.form.atkm)}`
-          : '無對屬加成，同基本值'
+          : '無能力加成，同基本值'
       },
     },
     {
-      group: '對屬數值',
-      label: '對屬 DPS',
+      group: '能力加成',
+      label: '加成 DPS',
       numeric: true,
-      raw: e => traitBoostOf(e).dps,
+      raw: e => abilityBoostOf(e).dps,
       better: 'max',
       bestLabel: '最高',
       gapLabel: '少',
       formatGap: d => numStr(d),
-      value: e => String(traitBoostOf(e).dps),
-      tag: e => traitBoostOf(e).atkLabels.join('・'),
+      value: e => String(abilityBoostOf(e).dps),
+      tag: e => abilityBoostOf(e).atkLabels.join('・'),
       describe: e => {
-        const boost = traitBoostOf(e)
+        const boost = abilityBoostOf(e)
         return boost.atkLabels.length
           ? `${boost.atkLabels.join('・')}；基本 ${String(round(e.form.dps))}`
-          : '無對屬加成，同基本值'
+          : '無能力加成，同基本值'
       },
     },
     {

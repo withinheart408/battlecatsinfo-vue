@@ -134,26 +134,43 @@ describe('compare view', () => {
     expect(preRow.findAll('.stat-bar-fill.best')).toHaveLength(0)
   })
 
-  it('shows trait-boosted stats with active ability tags', async () => {
+  it('shows ability-boosted stats with active ability tags', async () => {
     const { wrapper } = await mountAt('/compare?forms=0-0,1-0')
-    expect(wrapper.text()).not.toContain('對屬 HP')
+    expect(wrapper.text()).not.toContain('加成 HP')
 
     const boosted = await mountAt('/compare?forms=2-2,283-0')
     const rowBy = (label: string) =>
       boosted.wrapper.findAll('tbody tr').find(tr => tr.find('th').text() === label)!
 
-    const hp = rowBy('對屬 HP')
-    const atk = rowBy('對屬攻擊力')
-    const dps = rowBy('對屬 DPS')
-    expect(hp.findAll('.trait-tag').map(n => n.text())).toEqual(['善攻', '耐打'])
-    expect(atk.findAll('.trait-tag').map(n => n.text())).toEqual(['善攻', '大傷'])
-    expect(dps.findAll('.trait-tag').map(n => n.text())).toEqual(['善攻', '大傷'])
+    const hp = rowBy('加成 HP')
+    const atk = rowBy('加成 攻擊力')
+    const dps = rowBy('加成 DPS')
+    expect(hp.findAll('.ability-tag').map(n => n.text())).toEqual(['善攻', '耐打'])
+    expect(atk.findAll('.ability-tag').map(n => n.text())).toEqual(['善攻', '大傷'])
+    expect(dps.findAll('.ability-tag').map(n => n.text())).toEqual(['善攻', '大傷'])
 
     const baseHp = rowBy('HP').findAll('td')[0].find('.num-val').text()
     const boostedHp = hp.findAll('td')[0].find('.num-val').text()
     expect(Number(boostedHp.replace(/,/g, ''))).toBeGreaterThan(Number(baseHp.replace(/,/g, '')))
-    expect(boosted.wrapper.findAll('.group-row').map(n => n.text())).toContain('對屬數值')
-    expect(boosted.wrapper.text()).toContain('對屬數值＝')
+    expect(boosted.wrapper.findAll('.group-row').map(n => n.text())).toContain('能力加成')
+    expect(boosted.wrapper.text()).toContain('能力加成＝')
+    expect(boosted.wrapper.text()).toContain('增攻')
+  })
+
+  it('shows non-trait buffs such as crit, wave and strengthen in the boosted group', async () => {
+    const { wrapper } = await mountAt('/compare?forms=16-2,94-0')
+    const rowBy = (label: string) =>
+      wrapper.findAll('tbody tr').find(tr => tr.find('th').text() === label)!
+
+    expect(wrapper.findAll('.group-row').map(n => n.text())).toContain('能力加成')
+    const atk = rowBy('加成 攻擊力')
+    expect(atk.findAll('.ability-tag').map(n => n.text())).toEqual(['暴擊・小波動', '波動'])
+    expect(atk.findAll('.num-val').map(n => n.text())).toEqual(['25,920', '14,040'])
+    expect(rowBy('加成 HP').findAll('.ability-tag')).toHaveLength(0)
+    expect(rowBy('加成 DPS').findAll('.ability-tag').map(n => n.text())).toEqual([
+      '暴擊・小波動',
+      '波動',
+    ])
   })
 
   it('cat search shows the compare tray and links to /compare', async () => {

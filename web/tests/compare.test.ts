@@ -215,6 +215,25 @@ describe('compare view', () => {
     expect(kb.findAll('.boost-tags')).toHaveLength(0)
   })
 
+  it('shows targeted trait icons in each cat header', async () => {
+    const { wrapper } = await mountAt('/compare?forms=452-2,718-1')
+    const heads = wrapper.findAll('.cat-head')
+    expect(heads).toHaveLength(2)
+    expect(heads[0].find('.cat-traits-label').text()).toBe('攻擊對象')
+    expect(heads[0].findAll('.cat-trait-icon').map(n => n.attributes('alt'))).toEqual([
+      '鋼鐵敵人',
+      '古代種',
+    ])
+    expect(heads[0].findAll('.cat-trait-icon').map(n => n.attributes('src'))).toEqual([
+      '/img-opt/v2/i/e/3.webp',
+      '/img-opt/v2/i/e/7.webp',
+    ])
+    expect(heads[1].findAll('.cat-trait-icon').map(n => n.attributes('alt'))).toEqual([
+      '古代種',
+      '惡魔',
+    ])
+  })
+
   it('cat search shows the compare tray and links to /compare', async () => {
     const { wrapper, router } = await mountAt('/cats?form=5')
     const btn = wrapper.find('.compare-btn')

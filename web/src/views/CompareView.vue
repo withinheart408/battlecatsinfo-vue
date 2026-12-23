@@ -400,6 +400,20 @@ onMounted(async () => {
                   </a>
                   <div class="cat-name">{{ entry.form.name || entry.form.jpName }}</div>
                   <div class="cat-sub">#{{ entry.cat.id }} · {{ formLabel(entry.formIndex) }}</div>
+                  <div v-if="entry.traits.length" class="cat-traits" aria-label="攻擊對象">
+                    <span class="cat-traits-label">攻擊對象</span>
+                    <img
+                      v-for="trait in entry.traits"
+                      :key="trait.icon"
+                      class="cat-trait-icon"
+                      :src="optImage(trait.icon)"
+                      :alt="trait.name || ''"
+                      :title="`攻擊對象：${trait.name || ''}`"
+                      width="18"
+                      height="18"
+                      loading="lazy"
+                    />
+                  </div>
                   <label class="level-control">
                     <span>Lv</span>
                     <input
@@ -801,6 +815,28 @@ onMounted(async () => {
   color: var(--text-dim);
 }
 
+.cat-traits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14rem;
+  margin-top: 0.24rem;
+}
+
+.cat-traits-label {
+  font-size: 0.62rem;
+  line-height: 1.2;
+  color: var(--text-dim);
+}
+
+.cat-trait-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 .level-control {
   display: inline-flex;
   align-items: center;
@@ -1021,6 +1057,20 @@ onMounted(async () => {
 
   .cat-name {
     font-size: 0.84rem;
+  }
+
+  .cat-traits {
+    gap: 0.1rem;
+    margin-top: 0.18rem;
+  }
+
+  .cat-traits-label {
+    font-size: 0.58rem;
+  }
+
+  .cat-trait-icon {
+    width: 16px;
+    height: 16px;
   }
 
   .icon-tag {

@@ -83,6 +83,8 @@ export interface ValueRow {
   value: (entry: ResolvedEntry) => string
   /** Short ability names shown under the value (e.g. 善攻). */
   tag?: (entry: ResolvedEntry) => string
+  /** Secondary muted line under the value (e.g. 基本 12,800). */
+  sub?: (entry: ResolvedEntry) => string
   /** Extra context appended to the delta tooltip. */
   describe?: (entry: ResolvedEntry) => string
 }
@@ -376,34 +378,61 @@ export function buildValueRows(unitMode: string): ValueRow[] {
       group: '基本數值',
       label: 'HP',
       numeric: true,
-      raw: e => Number(e.form.hp) || 0,
+      raw: e => abilityBoostOf(e).hp,
       better: 'max',
       bestLabel: '最高',
       gapLabel: '少',
       formatGap: d => numStr(d),
-      value: e => numStr(e.form.hp),
+      value: e => numStr(abilityBoostOf(e).hp),
+      tag: e => abilityBoostOf(e).hpLabels.join('・'),
+      sub: e =>
+        abilityBoostOf(e).hpLabels.length ? `基本 ${numStr(e.form.hp)}` : '',
+      describe: e => {
+        const boost = abilityBoostOf(e)
+        return boost.hpLabels.length
+          ? `${boost.hpLabels.join('・')}；基本 ${numStr(e.form.hp)}`
+          : '無能力加成，同基本值'
+      },
     },
     {
       group: '基本數值',
       label: '攻擊力',
       numeric: true,
-      raw: e => Number(e.form.atkm) || 0,
+      raw: e => abilityBoostOf(e).atk,
       better: 'max',
       bestLabel: '最高',
       gapLabel: '少',
       formatGap: d => numStr(d),
-      value: e => numStr(e.form.atkm),
+      value: e => numStr(abilityBoostOf(e).atk),
+      tag: e => abilityBoostOf(e).atkLabels.join('・'),
+      sub: e =>
+        abilityBoostOf(e).atkLabels.length ? `基本 ${numStr(e.form.atkm)}` : '',
+      describe: e => {
+        const boost = abilityBoostOf(e)
+        return boost.atkLabels.length
+          ? `${boost.atkLabels.join('・')}；基本 ${numStr(e.form.atkm)}`
+          : '無能力加成，同基本值'
+      },
     },
     {
       group: '基本數值',
       label: 'DPS',
       numeric: true,
-      raw: e => round(e.form.dps),
+      raw: e => abilityBoostOf(e).dps,
       better: 'max',
       bestLabel: '最高',
       gapLabel: '少',
       formatGap: d => numStr(d),
-      value: e => String(round(e.form.dps)),
+      value: e => String(abilityBoostOf(e).dps),
+      tag: e => abilityBoostOf(e).atkLabels.join('・'),
+      sub: e =>
+        abilityBoostOf(e).atkLabels.length ? `基本 ${String(round(e.form.dps))}` : '',
+      describe: e => {
+        const boost = abilityBoostOf(e)
+        return boost.atkLabels.length
+          ? `${boost.atkLabels.join('・')}；基本 ${String(round(e.form.dps))}`
+          : '無能力加成，同基本值'
+      },
     },
     {
       group: '基本數值',
@@ -437,60 +466,6 @@ export function buildValueRows(unitMode: string): ValueRow[] {
       gapLabel: '慢',
       formatGap: d => displaySpeed(d),
       value: e => displaySpeed(e.form.speed),
-    },
-    {
-      group: '能力加成',
-      label: '加成 HP',
-      numeric: true,
-      raw: e => abilityBoostOf(e).hp,
-      better: 'max',
-      bestLabel: '最高',
-      gapLabel: '少',
-      formatGap: d => numStr(d),
-      value: e => numStr(abilityBoostOf(e).hp),
-      tag: e => abilityBoostOf(e).hpLabels.join('・'),
-      describe: e => {
-        const boost = abilityBoostOf(e)
-        return boost.hpLabels.length
-          ? `${boost.hpLabels.join('・')}；基本 ${numStr(e.form.hp)}`
-          : '無能力加成，同基本值'
-      },
-    },
-    {
-      group: '能力加成',
-      label: '加成 攻擊力',
-      numeric: true,
-      raw: e => abilityBoostOf(e).atk,
-      better: 'max',
-      bestLabel: '最高',
-      gapLabel: '少',
-      formatGap: d => numStr(d),
-      value: e => numStr(abilityBoostOf(e).atk),
-      tag: e => abilityBoostOf(e).atkLabels.join('・'),
-      describe: e => {
-        const boost = abilityBoostOf(e)
-        return boost.atkLabels.length
-          ? `${boost.atkLabels.join('・')}；基本 ${numStr(e.form.atkm)}`
-          : '無能力加成，同基本值'
-      },
-    },
-    {
-      group: '能力加成',
-      label: '加成 DPS',
-      numeric: true,
-      raw: e => abilityBoostOf(e).dps,
-      better: 'max',
-      bestLabel: '最高',
-      gapLabel: '少',
-      formatGap: d => numStr(d),
-      value: e => String(abilityBoostOf(e).dps),
-      tag: e => abilityBoostOf(e).atkLabels.join('・'),
-      describe: e => {
-        const boost = abilityBoostOf(e)
-        return boost.atkLabels.length
-          ? `${boost.atkLabels.join('・')}；基本 ${String(round(e.form.dps))}`
-          : '無能力加成，同基本值'
-      },
     },
     {
       group: '戰鬥參數',

@@ -251,8 +251,7 @@ const hasAbilityBoosts = computed(() =>
 
 const valueRows = computed<ValueRow[]>(() => {
   void prefs.version
-  const rows = buildValueRows(prefs.unit)
-  return hasAbilityBoosts.value ? rows : rows.filter(row => row.group !== '能力加成')
+  return buildValueRows(prefs.unit)
 })
 
 const statMap = computed(() => computeStatMap(resolved.value, valueRows.value))
@@ -290,7 +289,7 @@ onMounted(async () => {
     <header class="page-head compare-head">
       <div>
         <h1>貓咪比較</h1>
-        <p class="muted">最多並排比較 4 隻貓咪；調整等級後基本與能力加成數值會即時更新，也能比較型態、能力與本能。</p>
+        <p class="muted">最多並排比較 4 隻貓咪；調整等級後 HP／攻擊力／DPS 會即時更新（含能力加成），也能比較型態、能力與本能。</p>
       </div>
       <div class="head-actions">
         <NButton v-if="resolved.length" size="small" secondary @click="clearAll">清除全部</NButton>
@@ -366,7 +365,7 @@ onMounted(async () => {
           <span>長條越長＝越接近同列最佳；粗體數值為該列最佳，下方小字是與最佳的實際差距。</span>
         </p>
         <p v-if="hasAbilityBoosts" class="compare-legend ability-note muted small">
-          <span>能力加成＝敵方屬性符合目標屬性時，計入善攻／大傷／耐打、超獸／超賢者等對屬能力，以及增攻、暴擊、波動／烈波／爆波、渾身、攻擊無效、降攻等效果後的數值；增攻以觸發後計算，DPS 按期望值計。標籤為生效能力。</span>
+          <span>HP／攻擊力／DPS 已計入能力加成：敵方屬性符合目標屬性時，套用善攻／大傷／耐打、超獸／超賢者等對屬能力，以及增攻、暴擊、波動／烈波／爆波、渾身、攻擊無效、降攻等效果；增攻以觸發後計算，DPS 按期望值計。小字「基本」為原始數值，標籤為生效能力。</span>
         </p>
 
         <div class="compare-wrap">
@@ -423,6 +422,7 @@ onMounted(async () => {
                     <template v-if="row.numeric && row.raw">
                       <span class="num-val" :class="{ best: statFor(row, entry).best }">{{ row.value(entry) }}</span>
                       <span v-if="row.tag && row.tag(entry)" class="ability-tag">{{ row.tag(entry) }}</span>
+                      <span v-if="row.sub && row.sub(entry)" class="base-sub">{{ row.sub(entry) }}</span>
                       <template v-if="resolved.length > 1">
                         <div class="stat-bar" aria-hidden="true">
                           <span
@@ -881,6 +881,15 @@ onMounted(async () => {
   white-space: normal;
 }
 
+.base-sub {
+  display: block;
+  margin-top: 0.08rem;
+  font-size: 0.64rem;
+  line-height: 1.25;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
 .compare-table td {
   overflow-wrap: anywhere;
 }
@@ -1006,6 +1015,10 @@ onMounted(async () => {
 
   .ability-tag {
     font-size: 0.62rem;
+  }
+
+  .base-sub {
+    font-size: 0.6rem;
   }
 }
 </style>

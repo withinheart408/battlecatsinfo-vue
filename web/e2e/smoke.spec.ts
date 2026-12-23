@@ -9,23 +9,27 @@ test('compare search uses pinyin dictionary from the Vite bundle', async ({ page
   await expect(page.locator('.add-results-wrap .add-count')).toContainText('全部列出')
 })
 
-test('compare page shows ability-boosted stats with active ability tags', async ({ page }) => {
+test('compare page merges ability boosts into basic stats with active tags', async ({ page }) => {
   await page.goto('/compare?forms=2-2,283-0')
-  const traitHp = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: '加成 HP' }) })
-  await expect(traitHp).toContainText('32,000')
-  await expect(traitHp.locator('.ability-tag')).toHaveText(['善攻', '耐打'])
-  const traitAtk = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: '加成 攻擊力' }) })
-  await expect(traitAtk.locator('.ability-tag')).toHaveText(['善攻', '大傷'])
-  await expect(page.locator('tbody')).toContainText('能力加成')
+  const hp = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: /^HP$/ }) })
+  await expect(hp).toContainText('32,000')
+  await expect(hp.locator('.ability-tag')).toHaveText(['善攻', '耐打'])
+  await expect(hp.locator('.base-sub')).toHaveText(['基本 12,800', '基本 89,600'])
+  const atk = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: '攻擊力' }) })
+  await expect(atk.locator('.ability-tag')).toHaveText(['善攻', '大傷'])
+  await expect(page.locator('.group-row').first()).toContainText('基本數值')
+  await expect(page.locator('.group-row').filter({ hasText: '能力加成' })).toHaveCount(0)
+  await expect(page.locator('.ability-note')).toContainText('已計入能力加成')
   await expect(page.locator('.ability-note')).toContainText('增攻')
 })
 
-test('compare page includes crit, wave and strengthen in boosted stats', async ({ page }) => {
+test('compare page includes crit, wave and strengthen in basic stats', async ({ page }) => {
   await page.goto('/compare?forms=16-2,94-0')
-  const atk = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: '加成 攻擊力' }) })
+  const atk = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: '攻擊力' }) })
   await expect(atk.locator('.ability-tag')).toHaveText(['暴擊・小波動', '波動'])
   await expect(atk.locator('.num-val')).toHaveText(['25,920', '14,040'])
-  const dps = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: '加成 DPS' }) })
+  await expect(atk.locator('.base-sub')).toHaveText(['基本 10,800', '基本 7,020'])
+  const dps = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: /^DPS$/ }) })
   await expect(dps.locator('.num-val')).toHaveText(['3674', '3370'])
 })
 

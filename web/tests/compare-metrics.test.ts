@@ -155,22 +155,26 @@ describe('compare metrics', () => {
       { key: 'c', form: plain, abilityBoost: computeAbilityBoost(plain) },
     ] as unknown as ResolvedEntry[]
     const rows = buildValueRows('S')
-    const hp = rows.find(row => row.label === '加成 HP')!
-    const atk = rows.find(row => row.label === '加成 攻擊力')!
-    expect(rows.filter(row => row.group === '能力加成').map(row => row.label)).toEqual([
-      '加成 HP',
-      '加成 攻擊力',
-      '加成 DPS',
-    ])
+    const hp = rows.find(row => row.label === 'HP')!
+    const atk = rows.find(row => row.label === '攻擊力')!
+    expect(rows.filter(row => row.group === '能力加成')).toHaveLength(0)
+    expect(
+      rows
+        .filter(row => row.group === '基本數值' && ['HP', '攻擊力', 'DPS'].includes(row.label))
+        .map(row => row.label),
+    ).toEqual(['HP', '攻擊力', 'DPS'])
     expect(hp.tag?.(entries[0])).toBe('善攻')
     expect(hp.tag?.(entries[1])).toBe('耐打')
     expect(hp.tag?.(entries[2])).toBe('')
     expect(atk.tag?.(entries[1])).toBe('大傷')
+    expect(hp.sub?.(entries[0])).toBe('基本 12,800')
+    expect(hp.sub?.(entries[2])).toBe('')
+    expect(atk.sub?.(entries[1])).toBe('基本 96,000')
     expect(hp.describe?.(entries[1])).toContain('耐打')
     expect(hp.describe?.(entries[1])).toContain('基本')
     expect(hp.describe?.(entries[2])).toBe('無能力加成，同基本值')
     expect(abilityBoostOf(entries[0])).toBe(entries[0].abilityBoost)
-    const cells = computeStatMap(entries, [hp]).get('能力加成|加成 HP')!
+    const cells = computeStatMap(entries, [hp]).get('基本數值|HP')!
     expect(cells.get('a')?.best || cells.get('b')?.best).toBe(true)
     expect(cells.get('a')?.title).toContain('善攻')
   })

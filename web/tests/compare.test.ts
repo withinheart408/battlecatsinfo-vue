@@ -193,6 +193,28 @@ describe('compare view', () => {
     ])
   })
 
+  it('keeps an ability-icon slot on every cell of a boosted row so bars stay aligned', async () => {
+    const { wrapper } = await mountAt('/compare?forms=452-2,718-1')
+    const rowBy = (label: string) =>
+      wrapper.findAll('tbody tr').find(tr => tr.find('th').text() === label)!
+
+    const atk = rowBy('攻擊力')
+    expect(atk.findAll('td').every(td => td.classes('has-boost-row'))).toBe(true)
+    expect(atk.findAll('td .boost-tags')).toHaveLength(2)
+    expect(atk.findAll('td .boost-tags')[0].findAll('.boost-icon')).toHaveLength(0)
+    expect(atk.findAll('td .boost-tags')[1].findAll('.boost-icon').map(n => n.attributes('alt'))).toEqual([
+      '超生命體',
+    ])
+
+    const hp = rowBy('HP')
+    expect(hp.findAll('td .boost-tags')).toHaveLength(2)
+    expect(hp.findAll('td .base-sub').map(n => n.text())).toEqual(['基本 17,550', '基本 29,700'])
+
+    const kb = rowBy('KB')
+    expect(kb.findAll('td').some(td => td.classes('has-boost-row'))).toBe(false)
+    expect(kb.findAll('.boost-tags')).toHaveLength(0)
+  })
+
   it('cat search shows the compare tray and links to /compare', async () => {
     const { wrapper, router } = await mountAt('/cats?form=5')
     const btn = wrapper.find('.compare-btn')

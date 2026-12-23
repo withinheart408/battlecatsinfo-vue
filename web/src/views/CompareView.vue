@@ -262,6 +262,11 @@ function statFor(row: ValueRow, entry: ResolvedEntry): StatCell {
   return statMap.value.get(`${row.group}|${row.label}`)?.get(entry.key) ?? EMPTY_STAT
 }
 
+function rowHasBoost(row: ValueRow): boolean {
+  if (!row.tagAbilities) return false
+  return resolved.value.some(entry => row.tagAbilities!(entry).length > 0)
+}
+
 watch(
   () => compare.entries,
   () => {
@@ -418,25 +423,27 @@ onMounted(async () => {
                 </tr>
                 <tr>
                   <th class="row-label" scope="row">{{ row.label }}</th>
-                  <td v-for="entry in resolved" :key="entry.key" :class="{ 'num-cell': row.numeric }">
+                  <td
+                    v-for="entry in resolved"
+                    :key="entry.key"
+                    :class="{ 'num-cell': row.numeric, 'has-boost-row': row.numeric && rowHasBoost(row) }"
+                  >
                     <template v-if="row.numeric && row.raw">
                       <span class="num-val" :class="{ best: statFor(row, entry).best }">{{ row.value(entry) }}</span>
-                      <span
-                        v-if="row.tagAbilities && row.tagAbilities(entry).length"
-                        class="boost-tags"
-                      >
-                        <img
-                          v-for="ability in row.tagAbilities(entry)"
-                          :key="ability.abNo"
-                          class="boost-icon"
-                          :src="optImage(`/img/i/a/${ability.abNo}.png`)"
-                          :alt="ability.name"
-                          :title="ability.name"
-                          width="26"
-                          height="26"
-                        />
+                      <span v-if="rowHasBoost(row)" class="boost-tags">
+                        <template v-if="row.tagAbilities">
+                          <img
+                            v-for="ability in row.tagAbilities(entry)"
+                            :key="ability.abNo"
+                            class="boost-icon"
+                            :src="optImage(`/img/i/a/${ability.abNo}.png`)"
+                            :alt="ability.name"
+                            :title="ability.name"
+                            width="24"
+                            height="24"
+                          />
+                        </template>
                       </span>
-                      <span v-if="row.sub && row.sub(entry)" class="base-sub">{{ row.sub(entry) }}</span>
                       <template v-if="resolved.length > 1">
                         <div class="stat-bar" aria-hidden="true">
                           <span
@@ -451,6 +458,7 @@ onMounted(async () => {
                           :title="statFor(row, entry).title"
                         >{{ statFor(row, entry).note }}</span>
                       </template>
+                      <span v-if="row.sub && row.sub(entry)" class="base-sub">{{ row.sub(entry) }}</span>
                     </template>
                     <template v-else>{{ row.value(entry) }}</template>
                   </td>
@@ -886,21 +894,23 @@ onMounted(async () => {
 .boost-tags {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 0.16rem;
+  height: 24px;
   margin-top: 0.12rem;
 }
 
 .boost-icon {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   object-fit: contain;
   flex-shrink: 0;
 }
 
 .base-sub {
   display: block;
-  margin-top: 0.08rem;
+  margin-top: 0.12rem;
   font-size: 0.64rem;
   line-height: 1.25;
   color: var(--text-dim);
@@ -974,34 +984,43 @@ onMounted(async () => {
 
 @media (max-width: 640px) {
   .compare-table {
-    min-width: calc(86px + var(--cols, 2) * 128px);
-    font-size: 0.8rem;
+    min-width: calc(76px + var(--cols, 2) * 118px);
+    font-size: 0.78rem;
   }
 
   .compare-table th,
   .compare-table td {
-    padding: 0.42rem 0.4rem;
+    padding: 0.38rem 0.3rem;
   }
 
   .compare-table .row-label {
-    width: 86px;
-    min-width: 86px;
-    max-width: 86px;
-    font-size: 0.76rem;
+    width: 76px;
+    min-width: 76px;
+    max-width: 76px;
+    padding-left: 0.32rem;
+    padding-right: 0.25rem;
+    font-size: 0.74rem;
     white-space: normal;
   }
 
   .compare-table .cat-head {
-    min-width: 128px;
+    min-width: 118px;
+    padding-top: 1.15rem;
+  }
+
+  .cat-remove {
+    top: 0.05rem;
+    right: 0.08rem;
+    font-size: 0.68rem;
   }
 
   .cat-thumb-link img {
-    width: 86px;
-    height: 65px;
+    width: 68px;
+    height: 52px;
   }
 
   .cat-name {
-    font-size: 0.86rem;
+    font-size: 0.84rem;
   }
 
   .icon-tag {
@@ -1024,11 +1043,17 @@ onMounted(async () => {
 
   .stat-bar {
     height: 4px;
-    margin-top: 0.24rem;
+    margin-top: 0.2rem;
   }
 
   .stat-delta {
     font-size: 0.64rem;
+  }
+
+  .boost-tags {
+    height: 22px;
+    gap: 0.12rem;
+    margin-top: 0.08rem;
   }
 
   .boost-icon {
@@ -1037,6 +1062,7 @@ onMounted(async () => {
   }
 
   .base-sub {
+    margin-top: 0.08rem;
     font-size: 0.6rem;
   }
 }

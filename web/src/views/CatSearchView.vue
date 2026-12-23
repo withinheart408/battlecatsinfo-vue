@@ -641,47 +641,47 @@ onBeforeUnmount(() => {
                 @clear="clearAbilities"
               />
             </div>
-          </section>
 
-          <details class="panel code-panel advanced-panel" :open="advancedOpen" @toggle="onAdvancedToggle">
-            <summary class="advanced-summary">
-              <span>進階篩選（篩選式、排序式）</span>
-              <NTag v-if="filterMode === 'manual'" type="warning" size="tiny" :bordered="false">手動中</NTag>
-            </summary>
-            <div class="advanced-body">
-              <div class="btn-row">
-                <NButton type="primary" size="small" @click="applyManual">套用手動篩選式</NButton>
-                <NButton size="small" secondary @click="clearFilters">清除全部</NButton>
+            <details class="advanced-panel" :open="advancedOpen" @toggle="onAdvancedToggle">
+              <summary class="advanced-summary">
+                <span>進階篩選（篩選式、排序式）</span>
+                <NTag v-if="filterMode === 'manual'" type="warning" size="tiny" :bordered="false">手動中</NTag>
+              </summary>
+              <div class="advanced-body">
+                <div class="btn-row">
+                  <NButton type="primary" size="small" @click="applyManual">套用手動篩選式</NButton>
+                  <NButton size="small" secondary @click="clearFilters">清除全部</NButton>
+                </div>
+                <label class="field">
+                  <span>自動篩選式（由上方按鈕產生）</span>
+                  <NInput class="code" size="small" readonly :value="oriExpr" @focus="onReadonlyFocus" />
+                </label>
+                <label class="field">
+                  <span>手動篩選式</span>
+                  <NInput
+                    v-model:value="filterExpr"
+                    class="code"
+                    type="textarea"
+                    :autosize="{ minRows: 2, maxRows: 5 }"
+                    spellcheck="false"
+                    placeholder="例如：rarity==4 && trait&RED && hp >= 1000"
+                  />
+                </label>
+                <label class="field">
+                  <span>排序式（留空維持預設順序）</span>
+                  <NInput
+                    v-model:value="sortExpr"
+                    class="code"
+                    size="small"
+                    spellcheck="false"
+                    placeholder="例如：hp 或 -hp"
+                    @change="recalculate"
+                  />
+                </label>
+                <NAlert v-if="filterError" type="warning" :show-icon="false" class="filter-error">{{ filterError }}</NAlert>
               </div>
-              <label class="field">
-                <span>自動篩選式（由上方按鈕產生）</span>
-                <NInput class="code" size="small" readonly :value="oriExpr" @focus="onReadonlyFocus" />
-              </label>
-              <label class="field">
-                <span>手動篩選式</span>
-                <NInput
-                  v-model:value="filterExpr"
-                  class="code"
-                  type="textarea"
-                  :autosize="{ minRows: 2, maxRows: 5 }"
-                  spellcheck="false"
-                  placeholder="例如：rarity==4 && trait&RED && hp >= 1000"
-                />
-              </label>
-              <label class="field">
-                <span>排序式（留空維持預設順序）</span>
-                <NInput
-                  v-model:value="sortExpr"
-                  class="code"
-                  size="small"
-                  spellcheck="false"
-                  placeholder="例如：hp 或 -hp"
-                  @change="recalculate"
-                />
-              </label>
-              <NAlert v-if="filterError" type="warning" :show-icon="false" class="filter-error">{{ filterError }}</NAlert>
-            </div>
-          </details>
+            </details>
+          </section>
         </aside>
 
         <section class="results search-main">

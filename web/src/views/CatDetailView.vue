@@ -51,6 +51,7 @@ import type { MapData } from '@/lib/stage'
 import FormDetailTable from '@/components/detail/FormDetailTable.vue'
 import FormSimpleTable from '@/components/detail/FormSimpleTable.vue'
 import StatChart from '@/components/detail/StatChart.vue'
+import SimilarCatsDialog from '@/components/SimilarCatsDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -70,7 +71,7 @@ const localVersion = ref(0)
 const talentLevels = ref<number[]>([])
 const superTalentLevels = ref<number[]>([])
 
-const modal = ref<'xp' | 'chart' | 'imgcut' | null>(null)
+const modal = ref<'xp' | 'chart' | 'imgcut' | 'similar' | null>(null)
 const chartType = ref<0 | 1 | 2 | 3>(0)
 const chartFormIndex = ref(0)
 const imgcutForm = ref(0)
@@ -449,6 +450,7 @@ function formatLabel(form: Cat['forms'][number]): string {
             </div>
           </div>
           <div class="hero-actions">
+            <NButton size="small" secondary @click="modal = 'similar'">找相似貓咪</NButton>
             <NButton v-if="!isStarred" size="small" secondary @click="addStar">★ 加入最愛</NButton>
             <NTag v-else size="small" type="warning" :bordered="false">★ 已收藏</NTag>
             <NDropdown trigger="click" :options="menuOptions" @select="selectMenu">
@@ -981,6 +983,13 @@ function formatLabel(form: Cat['forms'][number]): string {
           >開啟 ImgCut</NButton>
         </div>
       </NModal>
+
+      <SimilarCatsDialog
+        :show="modal === 'similar'"
+        :cat-id="cat.id"
+        :form-index="activeFormIndex"
+        @update:show="(v: boolean) => { if (!v) modal = null }"
+      />
     </template>
   </div>
 </template>

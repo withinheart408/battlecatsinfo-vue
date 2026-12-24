@@ -284,6 +284,35 @@ describe('views smoke', () => {
     expect(custom.wrapper.text()).toContain('依自訂分類檢視')
   })
 
+  it('cat detail: opens the similar cats dialog with ranked matches', async () => {
+    const { wrapper } = await mountAt('/unit?id=718&form=2')
+    const btn = wrapper.findAll('button').find(b => b.text().includes('找相似貓咪'))
+    expect(btn).toBeTruthy()
+    await btn!.trigger('click')
+    for (let i = 0; i < 12; i++) {
+      await flushPromises()
+      await new Promise(r => setTimeout(r, 10))
+    }
+    expect(document.body.textContent ?? '').toContain('與「三角錐貓」相似的貓咪')
+    expect(document.body.querySelectorAll('.similar-row').length).toBeGreaterThan(0)
+    expect(document.body.textContent ?? '').toContain('共同能力')
+    wrapper.unmount()
+  })
+
+  it('compare page: opens the similar cats dialog from a column header', async () => {
+    const { wrapper } = await mountAt('/compare?forms=718-1,452-2')
+    const btn = wrapper.find('.cat-similar')
+    expect(btn.exists()).toBe(true)
+    await btn.trigger('click')
+    for (let i = 0; i < 12; i++) {
+      await flushPromises()
+      await new Promise(r => setTimeout(r, 10))
+    }
+    expect(document.body.querySelectorAll('.similar-row').length).toBeGreaterThan(0)
+    expect(document.body.textContent ?? '').toContain('加入比較')
+    wrapper.unmount()
+  })
+
   it('unknown .html path falls back to legacy link on the 404 view', async () => {
     const { wrapper } = await mountAt('/medal.html')
     expect(wrapper.text()).toContain('此頁面尚未遷移')

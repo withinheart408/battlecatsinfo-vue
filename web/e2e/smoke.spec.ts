@@ -139,6 +139,32 @@ test('cat detail: form tabs switch stats in place and survive reload on mobile',
   await expect(picker.getByRole('tab', { name: /三階/ })).toHaveAttribute('aria-selected', 'true')
 })
 
+test('similar cats dialog ranks matches from detail and compare pages', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/unit?id=718&form=2')
+  await page.getByRole('button', { name: '找相似貓咪' }).click()
+  const modal = page.locator('.similar-modal')
+  await expect(modal).toContainText('與「三角錐貓」相似的貓咪')
+  const rows = modal.locator('.similar-row')
+  await expect(rows).toHaveCount(12)
+  await expect(rows.first()).toContainText('耐打')
+  const scores = (await rows.locator('.similar-score strong').allTextContents()).map(text => parseInt(text, 10))
+  expect(scores).toEqual([...scores].sort((a, b) => b - a))
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+  await page.keyboard.press('Escape')
+  await expect(modal).toBeHidden()
+
+  await page.goto('/compare?forms=718-1,452-2')
+  await page.locator('.cat-similar').first().click()
+  await expect(modal).toContainText('與「三角錐貓」相似的貓咪')
+  const firstRow = modal.locator('.similar-row').first()
+  await firstRow.getByRole('button', { name: '加入比較' }).click()
+  await expect(firstRow).toContainText('已比較')
+  await firstRow.locator('.similar-name').click()
+  await expect(page).toHaveURL(/\/unit\?id=\d+/)
+})
+
 test('migrated enemy detail renders on /enemy and legacy /enemy.html alias', async ({ page }) => {
   await page.goto('/enemy?id=32')
   const detail = page.locator('.enemy-detail-page')

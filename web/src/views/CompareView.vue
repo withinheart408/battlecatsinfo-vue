@@ -24,6 +24,7 @@ import { NAlert, NButton, NSelect, NSpin } from '@/ui'
 import type { SelectOption } from '@/ui'
 import CatSearchInput from '@/components/CatSearchInput.vue'
 import CatFilterIcon from '@/components/CatFilterIcon.vue'
+import SimilarCatsDialog from '@/components/SimilarCatsDialog.vue'
 
 const ADD_FORM_OPTIONS: SelectOption[] = [
   { label: '最高型態', value: 5 },
@@ -45,6 +46,7 @@ const allCats = shallowRef<Cat[] | null>(null)
 const query = ref('')
 const addForm = ref(5)
 const addNotice = ref('')
+const similarTarget = ref<ResolvedEntry | null>(null)
 const levels = reactive<Record<string, number>>({})
 let urlReady = false
 
@@ -388,6 +390,16 @@ onMounted(async () => {
                   <NButton
                     quaternary
                     size="tiny"
+                    class="cat-similar"
+                    :aria-label="`找與 ${entry.form.name || entry.form.jpName} 相似的貓咪`"
+                    :title="`找與 ${entry.form.name || entry.form.jpName} 相似的貓咪`"
+                    @click="similarTarget = entry"
+                  >
+                    相似
+                  </NButton>
+                  <NButton
+                    quaternary
+                    size="tiny"
                     class="cat-remove"
                     :aria-label="`移除 ${entry.form.name || entry.form.jpName}`"
                     :title="`移除 ${entry.form.name || entry.form.jpName}`"
@@ -592,6 +604,13 @@ onMounted(async () => {
           </table>
         </div>
       </template>
+
+      <SimilarCatsDialog
+        :show="similarTarget !== null"
+        :cat-id="similarTarget?.cat.id ?? 0"
+        :form-index="similarTarget?.formIndex ?? 0"
+        @update:show="(v: boolean) => { if (!v) similarTarget = null }"
+      />
     </template>
   </div>
 </template>
@@ -861,6 +880,14 @@ onMounted(async () => {
   right: 0.15rem;
   font-size: 0.72rem;
   color: var(--text-dim);
+}
+
+.compare-table .cat-similar {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  font-size: 0.72rem;
+  color: var(--accent-strong);
 }
 
 .cat-thumb-link {
@@ -1154,6 +1181,12 @@ onMounted(async () => {
   .cat-remove {
     top: 0.05rem;
     right: 0.08rem;
+    font-size: 0.68rem;
+  }
+
+  .cat-similar {
+    top: 0.05rem;
+    left: 0.08rem;
     font-size: 0.68rem;
   }
 

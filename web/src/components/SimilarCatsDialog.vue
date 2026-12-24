@@ -151,7 +151,7 @@ function addToCompare(match: SimilarCatMatch) {
                 {{ match.form.name || match.form.jpName }}
               </RouterLink>
               <span class="similar-id">#{{ match.cat.id }}</span>
-              <NTag size="tiny" :bordered="false">{{ RARITY_NAMES[match.cat.rarity] ?? '未知' }}</NTag>
+              <NTag size="tiny" :bordered="false" class="similar-rarity-tag">{{ RARITY_NAMES[match.cat.rarity] ?? '未知' }}</NTag>
             </div>
             <span class="similar-score"><strong>{{ match.score }}%</strong> 相似</span>
           </div>
@@ -179,6 +179,7 @@ function addToCompare(match: SimilarCatMatch) {
             <span>DPS {{ numStr(Math.floor(match.stats.dps)) }}</span>
             <span>射程 {{ displayRange(match.stats.range) }}</span>
             <span>價格 {{ numStr(match.stats.price) }} 元</span>
+            <span class="similar-rarity-inline">{{ RARITY_NAMES[match.cat.rarity] ?? '未知' }}</span>
             <span>{{ formTier(match.formIndex) }} Lv{{ match.level }}</span>
           </div>
         </div>
@@ -380,6 +381,10 @@ function addToCompare(match: SimilarCatMatch) {
   font-variant-numeric: tabular-nums;
 }
 
+.similar-rarity-inline {
+  display: none;
+}
+
 .similar-actions {
   display: flex;
   flex-direction: column;
@@ -417,6 +422,14 @@ function addToCompare(match: SimilarCatMatch) {
     align-items: center;
     justify-content: flex-start;
     gap: 0.45rem;
+  }
+
+  .similar-rarity-tag {
+    display: none;
+  }
+
+  .similar-rarity-inline {
+    display: inline;
   }
 
   .similar-stats {

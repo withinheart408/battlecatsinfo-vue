@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { NButton } from '@/ui'
 import { usePrefsStore } from '@/stores/prefs'
 import { legacyUrl } from '@/lib/legacy'
+import { rollsUrl } from '@/lib/rolls'
 import { TOP_TABS, topTabIndexByRouteName } from '@/lib/topTabs'
 
 // Loaded on demand: the search index + dialog code is the heaviest chunk and
@@ -17,6 +18,7 @@ const searchOpen = ref(false)
 
 // Plain anchors (zero JS): the legacy static site stays one click away.
 const legacyNav = [
+  { label: '抽卡預測', href: rollsUrl() },
   { label: '月間任務', href: legacyUrl('/enemy_stage_search.html') },
   { label: '舊版網站', href: legacyUrl('/index.html') },
 ]

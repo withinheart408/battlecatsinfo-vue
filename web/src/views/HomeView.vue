@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { NButton, NInput, NTag } from '@/ui'
 import { siteVersions } from '@/lib/site-info'
 import { legacyUrl } from '@/lib/legacy'
+import { rollsUrl } from '@/lib/rolls'
 import { optImage } from '@/lib/images'
 
 const router = useRouter()
@@ -14,6 +15,7 @@ interface HomeCard {
   desc: string
   to?: string
   legacy?: string
+  href?: string
   img?: string
   emoji?: string
   accent?: string
@@ -23,6 +25,13 @@ const cards: HomeCard[] = [
   { label: '貓咪搜尋', desc: '篩選、排序全部貓咪', to: '/cats', img: '/img/i/o/cats.png', accent: '#0d8c87' },
   { label: '敵人搜尋', desc: '篩選、排序全部敵人', to: '/enemies', img: '/img/i/o/enemy.png', accent: '#c05621' },
   { label: '轉蛋一覽', desc: '各轉蛋池機率與內容', to: '/gachas', img: '/img/i/o/gacha.png', accent: '#6b46c1' },
+  {
+    label: '抽卡排程預測',
+    desc: '模擬兩條抽卡軌道、尋找貓咪與未來活動（外部工具）',
+    href: rollsUrl(),
+    emoji: '🎰',
+    accent: '#6b46c1',
+  },
   { label: '關卡資訊', desc: '關卡敵人、掉寶與獎勵', to: '/stage', img: '/img/i/o/stageUL.png', accent: '#2b6cb0' },
   { label: '今日活動日曆', desc: '今天開放的關卡、降臨與限時時段', to: '/today', emoji: '📅', accent: '#0d8c87' },
   { label: '關卡表', desc: '各章節關卡一覽表', legacy: '/schedule.html', emoji: '🗓️', accent: '#2b6cb0' },
@@ -94,6 +103,24 @@ const externalLinks = [
               <NTag size="tiny" type="primary" :bordered="false" class="card-tag">Vue 新版</NTag>
             </span>
           </RouterLink>
+          <a
+            v-else-if="card.href"
+            :href="card.href"
+            target="_blank"
+            rel="noopener"
+            class="feature-card panel"
+            :style="{ '--card-accent': card.accent }"
+          >
+            <span class="card-art">
+              <img v-if="card.img" :src="optImage(card.img, 160)" :alt="card.label" loading="lazy" />
+              <span v-else class="card-emoji" aria-hidden="true">{{ card.emoji }}</span>
+            </span>
+            <span class="card-body">
+              <strong>{{ card.label }}</strong>
+              <span class="card-desc">{{ card.desc }}</span>
+              <NTag size="tiny" type="success" :bordered="false" class="card-tag">外部工具</NTag>
+            </span>
+          </a>
           <a v-else :href="legacyUrl(card.legacy!)" class="feature-card panel" :style="{ '--card-accent': card.accent }">
             <span class="card-art">
               <img v-if="card.img" :src="optImage(card.img, 160)" :alt="card.label" loading="lazy" />

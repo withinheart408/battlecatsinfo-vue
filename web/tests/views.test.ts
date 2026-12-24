@@ -131,6 +131,14 @@ describe('views smoke', () => {
     ])
   })
 
+  it('home: feature grid links to the rolls prediction tool on port 11083', async () => {
+    const { wrapper } = await mountAt('/')
+    const card = wrapper.findAll('a.feature-card').find(a => a.text().includes('抽卡排程預測'))
+    expect(card).toBeTruthy()
+    expect(card!.attributes('href')).toBe(`http://${window.location.hostname}:11083/`)
+    expect(card!.attributes('target')).toBe('_blank')
+  })
+
   it('today: renders the daily calendar and exposes version / date navigation', async () => {
     const { wrapper } = await mountAt('/today')
     const text = wrapper.text()

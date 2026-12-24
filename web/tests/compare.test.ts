@@ -262,4 +262,24 @@ describe('compare view', () => {
     expect(router.currentRoute.value.path).toBe('/compare')
     expect(router.currentRoute.value.query.forms).toBeTruthy()
   })
+
+  it('turns compare ability and trait icons into cat filter links', async () => {
+    const { wrapper, router } = await mountAt('/compare?forms=452-2,718-1')
+    const hpRow = wrapper.findAll('tbody tr').find(tr => tr.find('th').text() === 'HP')!
+
+    const boostLinks = hpRow.findAll('.boost-tags .icon-filter-link.is-link')
+    expect(boostLinks).toHaveLength(3)
+    expect(boostLinks[0].attributes('aria-label')).toBe('篩選擁有「超耐打」能力的貓咪')
+    await boostLinks[0].trigger('click')
+    for (let i = 0; i < 8; i++) await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/cats')
+    expect(router.currentRoute.value.query.abs).toBe('hasab(AB_RESISTS)')
+    expect(wrapper.find('.results-status').text()).toContain('結果')
+
+    const traitWrapper = await mountAt('/compare?forms=452-2,718-1')
+    const traitLink = traitWrapper.wrapper.find('.cat-traits .icon-filter-link.is-link')
+    expect(traitLink.attributes('aria-label')).toBe('篩選攻擊「鋼鐵敵人」的貓咪')
+    expect(decodeURIComponent(traitLink.attributes('href') ?? '')).toContain('traits=trait&METAL')
+    expect(traitWrapper.wrapper.findAll('.icon-tag.icon-filter-link.is-link').length).toBeGreaterThan(0)
+  })
 })

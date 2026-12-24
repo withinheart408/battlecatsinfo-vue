@@ -23,6 +23,7 @@ import { optImage } from '@/lib/images'
 import { NAlert, NButton, NSelect, NSpin } from '@/ui'
 import type { SelectOption } from '@/ui'
 import CatSearchInput from '@/components/CatSearchInput.vue'
+import CatFilterIcon from '@/components/CatFilterIcon.vue'
 
 const ADD_FORM_OPTIONS: SelectOption[] = [
   { label: '最高型態', value: 5 },
@@ -372,7 +373,7 @@ onMounted(async () => {
                 <span>長條越長＝越接近同列最佳；粗體數值與皇冠為該列最佳，下方小字是與最佳的實際差距。</span>
               </p>
               <p v-if="hasAbilityBoosts" class="compare-legend ability-note">
-                <span>HP／攻擊力／DPS 已計入能力加成：敵方屬性符合目標屬性時，套用善攻／大傷／耐打、超獸／超賢者等對屬能力，以及增攻、暴擊、波動／烈波／爆波、渾身、攻擊無效、降攻等效果；增攻以觸發後計算，DPS 按期望值計。主值取最高組合；下方「基本」為原始數值，逐列為各能力與組合的加成值（含主值組合及攻擊力／DPS，與舊站算法一致）；數值下方的圖示為生效能力（滑過可看名稱）。</span>
+                <span>HP／攻擊力／DPS 已計入能力加成：敵方屬性符合目標屬性時，套用善攻／大傷／耐打、超獸／超賢者等對屬能力，以及增攻、暴擊、波動／烈波／爆波、渾身、攻擊無效、降攻等效果；增攻以觸發後計算，DPS 按期望值計。主值取最高組合；下方「基本」為原始數值，逐列為各能力與組合的加成值（含主值組合及攻擊力／DPS，與舊站算法一致）；數值下方的圖示為生效能力（滑過可看名稱，點擊可篩選擁有該能力的貓咪）。</span>
               </p>
             </div>
           </details>
@@ -406,17 +407,22 @@ onMounted(async () => {
                   <div class="cat-name">{{ entry.form.name || entry.form.jpName }}</div>
                   <div class="cat-sub">#{{ entry.cat.id }}</div>
                   <div v-if="entry.traits.length" class="cat-traits" aria-label="攻擊對象">
-                    <img
+                    <CatFilterIcon
                       v-for="trait in entry.traits"
                       :key="trait.icon"
-                      class="cat-trait-icon"
-                      :src="optImage(trait.icon)"
-                      :alt="trait.name || ''"
-                      :title="`攻擊對象：${trait.name || ''}`"
-                      width="18"
-                      height="18"
-                      loading="lazy"
-                    />
+                      :icon="trait.icon"
+                      :label="trait.name"
+                    >
+                      <img
+                        class="cat-trait-icon"
+                        :src="optImage(trait.icon)"
+                        :alt="trait.name || ''"
+                        :title="`攻擊對象：${trait.name || ''}`"
+                        width="18"
+                        height="18"
+                        loading="lazy"
+                      />
+                    </CatFilterIcon>
                   </div>
                   <label class="level-control">
                     <span>Lv</span>
@@ -450,16 +456,21 @@ onMounted(async () => {
                       <span class="num-val" :class="{ best: statFor(row, entry).best }">{{ row.value(entry) }}</span>
                       <span v-if="rowHasBoost(row)" class="boost-tags">
                         <template v-if="row.tagAbilities">
-                          <img
+                          <CatFilterIcon
                             v-for="ability in row.tagAbilities(entry)"
                             :key="ability.abNo"
-                            class="boost-icon"
-                            :src="optImage(`/img/i/a/${ability.abNo}.png`)"
-                            :alt="ability.name"
-                            :title="ability.name"
-                            width="24"
-                            height="24"
-                          />
+                            :icon="`/img/i/a/${ability.abNo}.png`"
+                            :label="ability.name"
+                          >
+                            <img
+                              class="boost-icon"
+                              :src="optImage(`/img/i/a/${ability.abNo}.png`)"
+                              :alt="ability.name"
+                              :title="ability.name"
+                              width="24"
+                              height="24"
+                            />
+                          </CatFilterIcon>
                         </template>
                       </span>
                       <template v-if="resolved.length > 1">
@@ -502,10 +513,16 @@ onMounted(async () => {
                 <th class="row-label" scope="row">敵人屬性</th>
                 <td v-for="entry in resolved" :key="entry.key">
                   <div v-if="entry.traits.length" class="icon-list">
-                    <span v-for="trait in entry.traits" :key="trait.icon" class="icon-tag" :title="trait.name">
+                    <CatFilterIcon
+                      v-for="trait in entry.traits"
+                      :key="trait.icon"
+                      class="icon-tag"
+                      :icon="trait.icon"
+                      :label="trait.name"
+                    >
                       <img :src="optImage(trait.icon)" alt="" width="24" height="24" loading="lazy" />
                       <span>{{ trait.name }}</span>
-                    </span>
+                    </CatFilterIcon>
                   </div>
                   <span v-else class="none">—</span>
                 </td>
@@ -516,7 +533,9 @@ onMounted(async () => {
                 <td v-for="entry in resolved" :key="entry.key">
                   <ul v-if="entry.abilities.length" class="ability-list">
                     <li v-for="ability in entry.abilities" :key="ability.abNo">
-                      <img :src="optImage(ability.icon)" alt="" width="24" height="24" loading="lazy" />
+                      <CatFilterIcon :icon="ability.icon" :label="ability.text">
+                        <img :src="optImage(ability.icon)" alt="" width="24" height="24" loading="lazy" />
+                      </CatFilterIcon>
                       <span>{{ ability.text }}</span>
                     </li>
                   </ul>
@@ -529,7 +548,9 @@ onMounted(async () => {
                 <td v-for="entry in resolved" :key="entry.key">
                   <ul v-if="entry.resists.length" class="ability-list">
                     <li v-for="resist in entry.resists" :key="resist.icon + resist.text">
-                      <img :src="optImage(resist.icon)" alt="" width="24" height="24" loading="lazy" />
+                      <CatFilterIcon :icon="resist.icon" :label="resist.text">
+                        <img :src="optImage(resist.icon)" alt="" width="24" height="24" loading="lazy" />
+                      </CatFilterIcon>
                       <span>{{ resist.text }}</span>
                     </li>
                   </ul>
@@ -542,7 +563,9 @@ onMounted(async () => {
                 <td v-for="entry in resolved" :key="entry.key">
                   <ul v-if="entry.immunes.length" class="ability-list">
                     <li v-for="immune in entry.immunes" :key="immune.icon">
-                      <img :src="optImage(immune.icon)" alt="" width="24" height="24" loading="lazy" />
+                      <CatFilterIcon :icon="immune.icon" :label="immune.text">
+                        <img :src="optImage(immune.icon)" alt="" width="24" height="24" loading="lazy" />
+                      </CatFilterIcon>
                       <span>{{ immune.text }}</span>
                     </li>
                   </ul>

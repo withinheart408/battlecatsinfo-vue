@@ -34,6 +34,9 @@ test('compare page merges ability boosts into basic stats with in-game ability i
   await expect(page.locator('.ability-note')).toContainText('圖示為生效能力')
   await expect(page.locator('.stat-delta.best .best-crown').first()).toBeVisible()
   await expect(page.locator('.stat-delta.best .best-mark').first()).toContainText(/最高|最遠|最快|最短|最低|最多/)
+  await page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: /^HP$/ }) }).locator('.boost-tags .icon-filter-link.is-link').first().click()
+  await expect(page).toHaveURL(/\/cats\?abs=.*AB_GOOD/)
+  await expect(page.locator('.results-status')).toContainText('結果')
 })
 
 test('compare page includes crit, wave and strengthen in basic stats', async ({ page }) => {

@@ -119,7 +119,6 @@ function addToCompare(match: SimilarCatMatch) {
         :alt="targetForm.name || targetForm.jpName || ''"
         width="52"
         height="40"
-        loading="lazy"
       />
       <div class="similar-target-text">
         <strong>{{ targetForm.name || targetForm.jpName }}</strong>
@@ -142,7 +141,6 @@ function addToCompare(match: SimilarCatMatch) {
             :alt="match.form.name || match.form.jpName || ''"
             width="72"
             height="55"
-            loading="lazy"
           />
         </RouterLink>
 
@@ -168,7 +166,6 @@ function addToCompare(match: SimilarCatMatch) {
                 :title="ability.name"
                 width="18"
                 height="18"
-                loading="lazy"
               />
               <span>共同能力：{{ sharedLabel(match) }}</span>
             </span>

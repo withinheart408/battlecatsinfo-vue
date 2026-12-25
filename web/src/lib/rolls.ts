@@ -1,19 +1,19 @@
 /**
  * Link to the Battle Cats Rolls seed / gacha prediction tool.
  *
- * It runs next to this site on the same host (port 11083, plain HTTP). Keep
- * the hostname dynamic so no server IP is committed; override the whole
- * origin with VITE_ROLLS_ORIGIN when the layout differs.
+ * The Go server is mounted on the same origin by nginx (see
+ * `deploy_battlecats_vue.sh`), so the Vue site shares HTTPS and the cat image
+ * set with it. Override the origin with VITE_ROLLS_ORIGIN when the layout
+ * differs (e.g. local development against a separate port).
  */
-export const ROLLS_PORT = '11083'
+export const ROLLS_PATH = '/tracks'
 
 export function rollsOrigin(): string {
   const env = import.meta.env.VITE_ROLLS_ORIGIN
   if (env) return env.replace(/\/$/, '')
-  if (typeof window === 'undefined') return ''
-  return `http://${window.location.hostname}:${ROLLS_PORT}`
+  return ''
 }
 
 export function rollsUrl(): string {
-  return `${rollsOrigin()}/`
+  return `${rollsOrigin()}${ROLLS_PATH}`
 }

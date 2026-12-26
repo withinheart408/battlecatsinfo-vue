@@ -652,6 +652,25 @@ function showBoundary(msg: string) {
   }, 2200)
 }
 
+function isEditableKeyTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  return !!target.closest(
+    'input, textarea, select, [contenteditable="true"], .n-select, .n-base-selection, .n-base-selection-input',
+  )
+}
+
+function onStageKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  if (event.isComposing || loading.value || loadError.value || !bundle.value) return
+  if (panelMode.value !== 'stage' || tipsOpen.value || fixedOpen.value || filterOpen.value) return
+  if (isEditableKeyTarget(event.target)) return
+  event.preventDefault()
+  if (event.key === 'ArrowLeft') prevStage()
+  else nextStage()
+}
+
 /* ---------------------------------------------------------------- fixed lineup modal */
 
 interface FixedLineupView {
@@ -726,6 +745,7 @@ async function openFixedLineup() {
 /* ---------------------------------------------------------------- lifecycle */
 
 onMounted(async () => {
+  window.addEventListener('keydown', onStageKeydown)
   try {
     const [b, cats] = await Promise.all([stageStore.ensureLoaded(), catalog.ensureCats()])
     bundle.value = b
@@ -778,6 +798,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onStageKeydown)
   if (boundaryTimer) clearTimeout(boundaryTimer)
 })
 </script>
@@ -856,7 +877,7 @@ onBeforeUnmount(() => {
             <NButton secondary size="small" @click="nextStage">下一關 →</NButton>
           </div>
           <span v-if="boundaryMsg" class="stage-boundary" role="status">{{ boundaryMsg }}</span>
-          <span class="muted stage-tip-line">切換分類、地圖或關卡會同步到網址，可直接分享連結。</span>
+          <span class="muted stage-tip-line">切換分類、地圖或關卡會同步到網址，可直接分享連結；也可用鍵盤 ←／→ 切換上一關／下一關。</span>
         </div>
       </section>
 

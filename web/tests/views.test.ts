@@ -1,5 +1,5 @@
 // Integration tests: mount the real router + views against public/data.
-import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
@@ -7,6 +7,7 @@ import { defineComponent, h } from 'vue'
 import { routes } from '@/router'
 
 const Root = defineComponent({ render: () => h(RouterView) })
+const mountedWrappers: Array<{ unmount: () => void }> = []
 
 async function mountAt(path: string) {
   const pinia = createPinia()
@@ -22,6 +23,7 @@ async function mountAt(path: string) {
   await router.push({ path: url.pathname, query, hash: url.hash })
   await router.isReady()
   const wrapper = mount(Root, { global: { plugins: [pinia, router] } })
+  mountedWrappers.push(wrapper)
   for (let i = 0; i < 6; i++) {
     await flushPromises()
     await new Promise(r => setTimeout(r, 0))
@@ -31,6 +33,10 @@ async function mountAt(path: string) {
 
 beforeEach(() => {
   localStorage.clear()
+})
+
+afterEach(() => {
+  while (mountedWrappers.length) mountedWrappers.pop()!.unmount()
 })
 
 describe('views smoke', () => {
@@ -247,6 +253,24 @@ describe('views smoke', () => {
     for (let i = 0; i < 4; i++) await flushPromises()
     expect(router.currentRoute.value.query.s).not.toBe('0-0-0')
     expect(wrapper.find('.stage-title').text()).not.toBe(before)
+  })
+
+  it('stage: arrow keys switch to the next and previous stage', async () => {
+    const { wrapper, router } = await mountAt('/stage?s=1-0-1')
+    const before = wrapper.find('.stage-title').text()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    for (let i = 0; i < 4; i++) await flushPromises()
+    expect(router.currentRoute.value.query.s).toBe('1-0-2')
+    expect(wrapper.find('.stage-title').text()).not.toBe(before)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    for (let i = 0; i < 4; i++) await flushPromises()
+    expect(router.currentRoute.value.query.s).toBe('1-0-1')
+    expect(wrapper.find('.stage-title').text()).toBe(before)
+
+    // Arrow keys while typing in the search box stay in the input.
+    const input = wrapper.find('.stage-search input')
+    await input.trigger('keydown', { key: 'ArrowRight' })
+    expect(router.currentRoute.value.query.s).toBe('1-0-1')
   })
 
   it('stage: q parameter runs stage search and picking a result opens the stage', async () => {

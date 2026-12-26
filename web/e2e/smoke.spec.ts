@@ -9,6 +9,25 @@ test('compare search uses pinyin dictionary from the Vite bundle', async ({ page
   await expect(page.locator('.add-results-wrap .add-count')).toContainText('全部列出')
 })
 
+test('stage page switches stages with arrow keys', async ({ page }) => {
+  await page.goto('/stage?s=1-0-1')
+  const title = page.locator('.stage-title')
+  await expect(title).toBeVisible()
+  const before = (await title.textContent()) ?? ''
+
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/s=1-0-2/)
+  await expect(title).not.toHaveText(before)
+
+  await page.keyboard.press('ArrowLeft')
+  await expect(page).toHaveURL(/s=1-0-1/)
+  await expect(title).toHaveText(before)
+
+  await page.locator('.stage-search input').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/s=1-0-1/)
+})
+
 test('compare page merges ability boosts into basic stats with in-game ability icons', async ({ page }) => {
   await page.goto('/compare?forms=2-2,283-0')
   const hp = page.locator('tr').filter({ has: page.locator('th.row-label', { hasText: /^HP$/ }) })

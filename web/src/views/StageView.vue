@@ -1204,7 +1204,7 @@ onBeforeUnmount(() => {
           <div class="recommend-head">
             <div>
               <h2 class="section-title">推薦出戰貓咪</h2>
-              <p class="muted recommend-sub">依本關敵人屬性、能力、射程與滿級 DPS 自動排名（DPS 低於 3,000 不列入），僅供參考。</p>
+              <p class="muted recommend-sub">依本關敵人屬性、能力、射程與滿級 DPS 自動排名（DPS 低於 3,000 不列入，專門控場貓除外），僅供參考。</p>
             </div>
             <span class="recommend-count">前 {{ recommendations.length }} 名</span>
           </div>

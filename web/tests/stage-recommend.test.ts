@@ -11,7 +11,12 @@ import {
   type Enemy,
 } from '@/domain/generated/unit.mjs'
 import { StageLimit } from '@/lib/stage'
-import { MIN_RECOMMEND_DPS, recommendStageCats, type StageEnemyRef } from '@/lib/stageRecommend'
+import {
+  MIN_RECOMMEND_DPS,
+  isControlSpecialist,
+  recommendStageCats,
+  type StageEnemyRef,
+} from '@/lib/stageRecommend'
 
 let cats: Cat[] = []
 let enemyList: Enemy[] = []
@@ -145,10 +150,36 @@ describe('stage cat recommendations', () => {
       stageEnemies: stageEnemiesFor(14001001),
     })
     expect(result.items.length).toBeGreaterThan(0)
-    expect(result.items.every(item => item.stats.dps >= MIN_RECOMMEND_DPS)).toBe(true)
+    expect(
+      result.items.every(item => item.stats.dps >= MIN_RECOMMEND_DPS || isControlSpecialist(item.form)),
+    ).toBe(true)
     expect(result.items.some(item => item.catId === 730)).toBe(false)
-    // The top pick now has both a solid matchup and meaningful DPS.
+    // The top pick still has both a solid matchup and meaningful DPS.
     expect(result.items[0]!.stats.dps).toBeGreaterThanOrEqual(6000)
+  })
+
+  it('keeps dedicated control cats even when their DPS is below the floor', () => {
+    const controller = cats.find(cat => {
+      const raw = cat.forms[cat.forms.length - 1]
+      if (!raw) return false
+      const form = raw.clone()
+      form.level = Math.min(60, Math.max(1, Number(cat.maxLevel) || 60))
+      return (
+        Number(form.dps) < MIN_RECOMMEND_DPS &&
+        (Number(form.trait) & TB_RED) !== 0 &&
+        isControlSpecialist(form)
+      )
+    })!
+    expect(controller).toBeTruthy()
+    const redEnemy = { trait: TB_RED, ab: {}, imu: 0, range: 100 } as unknown as Enemy
+    const result = recommendStageCats({
+      cats: [controller],
+      enemies: new Map([[1, redEnemy]]),
+      stageEnemies: [{ enemyId: 1 }],
+    })
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]!.stats.dps).toBeLessThan(MIN_RECOMMEND_DPS)
+    expect(result.items[0]!.reasons.some(reason => reason.endsWith('控場'))).toBe(true)
   })
 
   it('returns nothing when no enemy can be resolved', () => {

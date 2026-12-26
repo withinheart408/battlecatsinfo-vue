@@ -26,6 +26,7 @@ import {
   AB_RESIST,
   AB_RESISTS,
   AB_SAGE,
+  AB_SAVAGE,
   AB_SHIELDBREAK,
   AB_SLOW,
   AB_STOP,
@@ -482,17 +483,52 @@ function scoreAgainstEnemy(form: CatForm, plan: EnemyPlan): MatchScore {
   return { raw, reasons, abilityTags }
 }
 
-/** Minimum max-level base DPS for a cat to be recommended at all. */
+/** Minimum max-level base DPS for non-control cats to be recommended at all. */
 export const MIN_RECOMMEND_DPS = 3000
 
-function powerScore(form: CatForm): number {
+/**
+ * Abilities that make a cat a damage/carry pick. A cat with one of these is
+ * not treated as a dedicated control unit even if it also has a control effect.
+ */
+const NON_CONTROL_ABILITIES = [
+  AB_GOOD,
+  AB_MASSIVE,
+  AB_MASSIVES,
+  AB_SAVAGE,
+  AB_CRIT,
+  AB_MK,
+  AB_WKILL,
+  AB_EKILL,
+  AB_BSTHUNT,
+  AB_BAIL,
+  AB_SAGE,
+  AB_KAIJIN,
+  AB_ZKILL,
+]
+
+/**
+ * A dedicated control unit relies on status effects (停止／減速／降攻／打飛／傳送／詛咒)
+ * against its target traits and has no damage-amplifying or slayer ability.
+ * Their DPS is not representative of their value, so DPS is ignored for them.
+ */
+export function isControlSpecialist(form: CatForm): boolean {
+  if (!(Number(form.trait) & TARGET_TRAIT_MASK)) return false
+  if (!CONTROL_ABILITIES.some(control => hasAb(form, control.abNo))) return false
+  return !NON_CONTROL_ABILITIES.some(abNo => hasAb(form, abNo))
+}
+
+function powerScore(form: CatForm, controlSpecialist: boolean): number {
+  const hpScore = clamp01((Math.log10(Math.max(1, Number(form.hp) || 0)) - 3.8) / 1.6)
+  if (controlSpecialist) {
+    // DPS is ignored for dedicated control cats; use a neutral DPS term so
+    // their ranking comes from control matchups and survivability.
+    return 8 + 13 + 8 * hpScore
+  }
   const dps = Number(form.dps) || 0
-  const hp = Number(form.hp) || 0
   // DPS is the dominant stat: 3,000 → 0, 25,000+ → 1 on a log scale.
   const dpsScore = clamp01(
     (Math.log10(Math.max(1, dps)) - Math.log10(3000)) / (Math.log10(25000) - Math.log10(3000)),
   )
-  const hpScore = clamp01((Math.log10(Math.max(1, hp)) - 3.8) / 1.6)
   return 8 + 26 * dpsScore + 8 * hpScore
 }
 
@@ -533,8 +569,10 @@ export function recommendStageCats(input: RecommendStageCatsInput): StageRecomme
       range: Number(form.range) || 0,
       price: Number(form.price) || 0,
     }
-    // Low-DPS picks are rarely useful even with a perfect matchup.
-    if (stats.dps < MIN_RECOMMEND_DPS) continue
+    // Low-DPS picks are rarely useful even with a perfect matchup, unless
+    // this cat is a dedicated control unit (DPS is ignored for those).
+    const controlSpecialist = isControlSpecialist(form)
+    if (!controlSpecialist && stats.dps < MIN_RECOMMEND_DPS) continue
 
     let weightedSum = 0
     let coveredWeight = 0
@@ -555,7 +593,7 @@ export function recommendStageCats(input: RecommendStageCatsInput): StageRecomme
 
     const averageMatch = weightedSum / totalWeight
     const coverage = coveredWeight / totalWeight
-    const rawScore = averageMatch + coverage * 10 + powerScore(form)
+    const rawScore = averageMatch + coverage * 10 + powerScore(form, controlSpecialist)
 
     const reasons = [...reasonMap.values()]
       .sort((a, b) => a.priority - b.priority)

@@ -24,7 +24,7 @@ web/
 │  ├─ components/           顶栏、底栏、筛选芯片组、分页条、即时搜索框，以及 detail/ 详情页表格与能力组件
 │  ├─ domain/               旧站数据层适配：common.mjs（fetch 版 shim）+ 生成的 unit/search
 │  ├─ generated/            旧站 parser.js 与 options.json（生成物，git 忽略）
-│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts / stageDetail.ts / stageSearch.ts）、比较指标（compareMetrics.ts）、猫咪列表过滤（catListFilter.ts）、猫咪详情（catDetail.ts）、敌人详情（enemyDetail.ts）、今日活动日历数据规则（todayEvents.ts）、转蛋活动倒计时（gachaSchedule.ts）、顶部导航滑动映射（topTabs.ts）、数据校验（data-schemas.ts）、即时搜索（liveSearch.ts）、优化图片 URL（images.ts）
+│  ├─ lib/                  筛选定义、表达式编译、宝物表、旧站链接助手、关卡领域助手（stage.ts / stageDetail.ts / stageSearch.ts）、關卡推薦出戰貓咪（stageRecommend.ts）、比较指标（compareMetrics.ts）、猫咪列表过滤（catListFilter.ts）、猫咪详情（catDetail.ts）、敌人详情（enemyDetail.ts）、今日活动日历数据规则（todayEvents.ts）、转蛋活动倒计时（gachaSchedule.ts）、顶部导航滑动映射（topTabs.ts）、数据校验（data-schemas.ts）、即时搜索（liveSearch.ts）、优化图片 URL（images.ts）
 │  ├─ stores/               catalog（数据）、prefs（主题/语言/收藏/宝物等偏好）
 │  ├─ router/               路由表
 │  ├─ ui/                   Naive UI 具名导出与明暗主题 themeOverrides
@@ -48,7 +48,7 @@ web/
 | `/gachas/:slug` | 轉蛋詳細（分類、一般、稀有、活動等不同格式；頂部顯示活動倒數與檔期區間） |
 | `/collabs`（别名 `/collabs.html`） | 合作活動一覽 + 合作活動史 |
 | `/collabs/:slug` | 合作活動詳細（轉蛋、角色、敵人、關卡、連結） |
-| `/stage`（别名 `/stage.html`） | 關卡資訊：分類/地圖/關卡選擇器、星數倍率、出現條件、獎勵/素材/時間獎勵、EX 關卡、敵人表、固定編成與提示彈窗、名稱搜尋、進階篩選 |
+| `/stage`（别名 `/stage.html`） | 關卡資訊：分類/地圖/關卡選擇器、星數倍率、出現條件、獎勵/素材/時間獎勵、EX 關卡、敵人表、依敵人自動推薦出戰貓咪、固定編成與提示彈窗、名稱搜尋、進階篩選 |
 | `/stage/official`（别名 `/stage2.html`） | 關卡資訊（官方分類視圖，共用 `StageView`） |
 | `/stage/custom`（别名 `/stage3.html`） | 關卡資訊（特製分類視圖，共用 `StageView`） |
 | `/settings`（别名 `/settings.html`） | 設定：一般、備份、快取、我的最愛、寶物 |
@@ -80,6 +80,16 @@ web/
 - **結果**：彈窗列出最相近的 12 隻貓，每列顯示縮圖、名稱、編號、稀有度、相似度百分比、共同能力圖示與名稱、相近原因（同稀有度、攻擊對象相同／相近、數值相近）、滿級 HP／DPS／射程／價格與形態等級；可直接「加入比較」（已在清單顯示「已比較」，滿 4 隻時停用）或點縮圖／名稱／「查看 →」跳到該貓對應形態的 `/unit?id=...&form=...`。手機 360px 寬度下不橫向溢出，列表在彈窗內捲動；12 張縮圖少量且即時載入，避免慢網下出現空白佔位。
 - **相似度演算法**（`src/lib/similarCats.ts`）：以指定形態為基準，所有比較對象克隆後套用到滿級 `min(60, cat.maxLevel)`（同形態索引；候選形態較少時夾到最後一階）。特徵包含 HP、攻擊力、DPS、射程、跑速、攻擊週期、價格、冷卻、KB 的對數比值相似度（相差 8 倍為 0 分、2 倍約 0.67 分），能力集合 Jaccard 相似度（權重 0.25，最高），以及攻擊對象 bitset、攻擊類型、稀有度的 Jaccard／相等分數；加權後正規化為 0–100 分，分數相同時依編號排序。純前端計算，無新增資料或後端需求。
 - **測試**：`tests/similar-cats.test.ts` 驗證排序、排除自身、共同能力與形態夾取；`tests/views.test.ts` 驗證詳情頁與比較頁兩個入口的彈窗；`e2e/smoke.spec.ts` 在 360px 視窗驗證分數遞減、無溢出、加入比較與跳轉詳情。
+
+### 關卡推薦出戰貓咪
+
+- **入口**：`/stage`（含 `/stage/official`、`/stage/custom`）關卡頁的「推薦出戰貓咪」區塊，以及頁首的「推薦出戰貓咪 ↓」快速跳轉按鈕（`src/lib/stageRecommend.ts`）。依目前星數的有效敵人表與出擊限制（稀有度、成本、指定／禁止角色）即時重算。
+- **敵人構成**：彙整本關敵人的屬性（紅／浮／黑／鐵／天／星／死／古／無／使徒／魔女／惡／超獸／超生命體／超賢者／怪人）與特性（停止、減速、詛咒、護盾、惡魔盾、魔王震波等），顯示於推薦清單上方。
+- **評分**：每隻貓取最終形態、等級上限 `min(60, maxLevel)`：
+  - 對屬能力（善攻／大傷／極傷、耐打／超耐打、對屬控場）只在 `form.trait` 命中敵人屬性時計分；敵人對該控場免疫時不計。
+  - 特殊殺手（超獸／超生命體／終結魔女／終結使徒／超賢者／怪人特效）、終結不死、破護盾／破惡魔盾、鋼鐵殺手／暴擊依敵人屬性與能力計分；鋼鐵敵人權重 ×4，確保會心或鋼鐵殺手不會被泛用貓埋沒。
+  - 敵人施加的負面效果若貓咪 `imu` 對應免疫則加分；貓咪射程高於敵人 30 以上加「射程壓制」；再併入輕量的滿級 DPS／HP 對數分數與敵人覆蓋率。
+  - 最終分數以全體最高分正規化為 100，列出前 12 名（縮圖、名稱、編號、等級、DPS／射程／價格、契合度與最多 5 個理由標籤），點擊連到 `/unit?id=...&form=...`。完全沒有可解析敵人時不顯示區塊。
 
 ### 今日活動日曆資料規則
 

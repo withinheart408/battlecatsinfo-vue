@@ -131,11 +131,11 @@ describe('views smoke', () => {
     ])
   })
 
-  it('home: feature grid links to the rolls prediction tool on port 11083', async () => {
+  it('home: feature grid links to the same-origin rolls prediction tool', async () => {
     const { wrapper } = await mountAt('/')
     const card = wrapper.findAll('a.feature-card').find(a => a.text().includes('抽卡排程預測'))
     expect(card).toBeTruthy()
-    expect(card!.attributes('href')).toBe(`http://${window.location.hostname}:11083/`)
+    expect(card!.attributes('href')).toBe('/tracks')
     expect(card!.attributes('target')).toBe('_blank')
   })
 
@@ -283,6 +283,19 @@ describe('views smoke', () => {
     expect(bodyText).toContain('隊伍')
     expect(bodyText).toContain('寶物')
     expect(bodyText).toContain('科技')
+  })
+
+  it('stage: recommends sortie cats based on the stage enemies', async () => {
+    const { wrapper } = await mountAt('/stage?s=0-0-0')
+    const section = wrapper.find('#stage-recommend')
+    expect(section.exists()).toBe(true)
+    expect(section.text()).toContain('推薦出戰貓咪')
+    expect(section.findAll('.recommend-card').length).toBe(12)
+    expect(section.find('.recommend-card a').attributes('href')).toMatch(/^\/unit\?id=\d+&form=\d+$/)
+    expect(section.text()).toContain('契合度 100')
+    const imgs = section.findAll('img').map(img => img.attributes('src') ?? '')
+    expect(imgs.length).toBeGreaterThan(0)
+    expect(imgs.every(src => src.startsWith('/img-opt/v2/'))).toBe(true)
   })
 
   it('stage: official and custom aliases render their own views', async () => {

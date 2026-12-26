@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { numStr } from '@/domain/generated/common.mjs'
-import { catEnv, loadCat, type Cat } from '@/domain/generated/unit.mjs'
+import { catEnv, loadCat, type Cat, type Enemy } from '@/domain/generated/unit.mjs'
 import { optImage } from '@/lib/images'
 import {
   QQ,
@@ -30,6 +30,7 @@ import {
   buildWarnings,
   categoryMaps,
   categoryTitle,
+  combinedStageLimit,
   formatStageTimeFor,
   secondTimeText,
   type AbyssalRow,
@@ -57,6 +58,7 @@ import {
 import { useCatalogStore } from '@/stores/catalog'
 import { usePrefsStore } from '@/stores/prefs'
 import { useStageStore, type StageBundle } from '@/stores/stage'
+import { recommendStageCats, type StageRecommendResult } from '@/lib/stageRecommend'
 import { NAlert, NButton, NInput, NModal, NSelect, NSpin, NTag } from '@/ui'
 
 const props = withDefaults(defineProps<{ mode?: StageMode }>(), { mode: 'default' })
@@ -71,6 +73,7 @@ const loading = ref(true)
 const loadError = ref('')
 const bundle = shallowRef<StageBundle | null>(null)
 const catList = shallowRef<Cat[]>([])
+const enemyList = shallowRef<Enemy[]>([])
 
 const m1 = ref(0)
 const m2 = ref(0)
@@ -369,6 +372,44 @@ const enemyRows = computed(() => {
   if (!stage || !b) return []
   return buildEnemyRows(stage, b, m1.value, stageCrownMult.value)
 })
+
+/* ---------------------------------------------------------------- recommendations */
+
+const enemyById = computed(() => {
+  const map = new Map<number, Enemy>()
+  for (const enemy of enemyList.value) map.set(enemy.id as number, enemy)
+  return map
+})
+
+const stageLimit = computed(() =>
+  currentMap.value && bundle.value
+    ? combinedStageLimit(currentMap.value, bundle.value, effectiveStar.value, m3.value)
+    : null,
+)
+
+const recommendResult = computed<StageRecommendResult | null>(() => {
+  const stage = currentStage.value
+  if (!stage || !enemyRows.value.length || !enemyById.value.size) return null
+  return recommendStageCats({
+    cats: catList.value,
+    enemies: enemyById.value,
+    stageEnemies: enemyRows.value.map(row => ({
+      enemyId: row.enemyId,
+      count: row.count,
+      boss: Boolean(row.bossSuffix),
+      shockwave: row.bossSuffix.includes('魔王、震波'),
+    })),
+    limit: stageLimit.value,
+    maxResults: 12,
+  })
+})
+
+const recommendations = computed(() => recommendResult.value?.items ?? [])
+const recommendProfile = computed(() => recommendResult.value?.profile ?? null)
+
+function scrollToRecommendations() {
+  document.getElementById('stage-recommend')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 const stageTimeFormatter = computed(() => formatStageTimeFor(stageFrames.value))
 
@@ -727,9 +768,14 @@ async function openFixedLineup() {
 
 onMounted(async () => {
   try {
-    const [b, cats] = await Promise.all([stageStore.ensureLoaded(), catalog.ensureCats()])
+    const [b, cats, enemies] = await Promise.all([
+      stageStore.ensureLoaded(),
+      catalog.ensureCats(),
+      catalog.ensureEnemies(),
+    ])
     bundle.value = b
     catList.value = cats ?? []
+    enemyList.value = enemies ?? []
     applyRouteQuery(route.query as Record<string, unknown>, true)
     loading.value = false
     if (!(props.mode === 'default' && route.query.q)) syncUrl(false)
@@ -942,6 +988,12 @@ onBeforeUnmount(() => {
           <div v-if="limitText" class="stage-limits">
             <span class="w">※出擊限制※ </span><span class="W">{{ limitText }}</span>
           </div>
+
+          <div v-if="recommendations.length" class="stage-quick-links">
+            <NButton size="tiny" secondary type="primary" @click="scrollToRecommendations">
+              推薦出戰貓咪 ↓
+            </NButton>
+          </div>
         </section>
 
         <section class="panel stage-info-block">
@@ -1146,6 +1198,67 @@ onBeforeUnmount(() => {
               </tr>
             </tbody>
           </table>
+        </section>
+
+        <section v-if="recommendations.length" id="stage-recommend" class="panel panel-pad stage-recommend">
+          <div class="recommend-head">
+            <div>
+              <h2 class="section-title">推薦出戰貓咪</h2>
+              <p class="muted recommend-sub">依本關敵人屬性、能力與射程自動排名（滿級數值），僅供參考。</p>
+            </div>
+            <span class="recommend-count">前 {{ recommendations.length }} 名</span>
+          </div>
+
+          <div v-if="recommendProfile && (recommendProfile.traits.length || recommendProfile.effects.length)" class="recommend-profile">
+            <div v-if="recommendProfile.traits.length" class="recommend-profile-row">
+              <span class="recommend-profile-label">敵人構成</span>
+              <span
+                v-for="t in recommendProfile.traits.slice(0, 6)"
+                :key="t.bit"
+                class="profile-chip"
+                :title="`${t.name} ×${t.count}`"
+              >{{ t.shortName }}<template v-if="t.count > 1"> ×{{ t.count }}</template></span>
+            </div>
+            <div v-if="recommendProfile.effects.length" class="recommend-profile-row">
+              <span class="recommend-profile-label">本關特性</span>
+              <span v-for="effect in recommendProfile.effects" :key="effect" class="profile-chip profile-chip-warn">
+                {{ effect }}
+              </span>
+            </div>
+          </div>
+
+          <ol class="recommend-grid">
+            <li v-for="(rec, idx) in recommendations" :key="rec.catId" class="recommend-card">
+              <a
+                :href="`/unit?id=${rec.catId}&form=${rec.formIndex + 1}`"
+                class="recommend-link"
+                target="_blank"
+                rel="noopener"
+              >
+                <span class="recommend-rank">{{ idx + 1 }}</span>
+                <img
+                  :src="optImage(rec.icon, 160)"
+                  class="recommend-icon"
+                  width="72"
+                  height="55"
+                  loading="lazy"
+                  :alt="rec.name"
+                />
+                <div class="recommend-body">
+                  <div class="recommend-title-row">
+                    <span class="recommend-name">{{ rec.name }}</span>
+                    <span class="recommend-score" :title="`契合度 ${rec.score}（最高 100）`">契合度 {{ rec.score }}</span>
+                  </div>
+                  <div class="recommend-meta">
+                    #{{ rec.catId }} · Lv.{{ rec.level }} · DPS {{ numStr(rec.stats.dps) }} · 射程 {{ rec.stats.range }} · 價格 {{ numStr(rec.stats.price) }}
+                  </div>
+                  <div class="recommend-reasons">
+                    <span v-for="reason in rec.reasons" :key="reason" class="reason-chip">{{ reason }}</span>
+                  </div>
+                </div>
+              </a>
+            </li>
+          </ol>
         </section>
       </template>
     </template>
@@ -1619,6 +1732,199 @@ onBeforeUnmount(() => {
   color: #dc2626;
 }
 
+.stage-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stage-recommend {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scroll-margin-top: 72px;
+}
+
+.recommend-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.recommend-head .section-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.recommend-sub {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.recommend-count {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.recommend-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.recommend-profile-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+  font-size: 0.75rem;
+}
+
+.recommend-profile-label {
+  color: var(--text-dim);
+  margin-right: 2px;
+  white-space: nowrap;
+}
+
+.profile-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.profile-chip-warn {
+  border-color: rgba(217, 119, 6, 0.35);
+  color: #b45309;
+}
+
+.recommend-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.recommend-card {
+  min-width: 0;
+}
+
+.recommend-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  height: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.recommend-link:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.recommend-rank {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  line-height: 20px;
+  text-align: center;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.recommend-card:first-child .recommend-rank {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.recommend-icon {
+  flex-shrink: 0;
+  width: 72px;
+  height: 55px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: var(--bg-soft);
+}
+
+.recommend-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.recommend-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.recommend-name {
+  font-weight: 600;
+  font-size: 0.86rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.recommend-score {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  color: var(--accent-strong);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.recommend-meta {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.recommend-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 4px;
+  margin-top: 1px;
+}
+
+.reason-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.66rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
 @media (max-width: 760px) {
   .stage-selectors {
     grid-template-columns: 1fr;
@@ -1630,6 +1936,10 @@ onBeforeUnmount(() => {
   }
 
   .fixedln-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .recommend-grid {
     grid-template-columns: 1fr;
   }
 }

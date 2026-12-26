@@ -165,6 +165,18 @@ test('similar cats dialog ranks matches from detail and compare pages', async ({
   await expect(page).toHaveURL(/\/unit\?id=\d+/)
 })
 
+test('stage page recommends sortie cats based on the enemy lineup', async ({ page }) => {
+  await page.goto('/stage?s=0-0-0')
+  const section = page.locator('#stage-recommend')
+  await expect(section).toBeVisible()
+  await expect(section).toContainText('推薦出戰貓咪')
+  await expect(section.locator('.recommend-card')).toHaveCount(12)
+  await expect(section.locator('.recommend-card').first()).toContainText('契合度 100')
+  await section.scrollIntoViewIfNeeded()
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+})
+
 test('migrated enemy detail renders on /enemy and legacy /enemy.html alias', async ({ page }) => {
   await page.goto('/enemy?id=32')
   const detail = page.locator('.enemy-detail-page')

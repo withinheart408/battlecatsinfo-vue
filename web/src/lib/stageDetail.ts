@@ -79,6 +79,27 @@ export function formatGroupIds(ids: number[], cats: ReadonlyMap<number, Cat>): s
   return names.join('、')
 }
 
+export function combinedStageLimit(
+  map: MapData | null | undefined,
+  b: StageBundle | null | undefined,
+  effectiveStar: number,
+  stageIndex: number,
+): StageLimit | null {
+  const s = b?.schemes
+  if (!map?.limit || !b || !s) return null
+  const theStar = effectiveStar - 1
+  const lim = new StageLimit()
+  let matched = false
+  for (const x of map.limit) {
+    const l = new StageLimit(x, s.lmGrp)
+    if ((l.star === -1 || l.star === theStar) && (l.sid === -1 || l.sid === stageIndex)) {
+      lim.combine(l)
+      matched = true
+    }
+  }
+  return matched ? lim : null
+}
+
 export function buildLimitText(
   map: MapData | null | undefined,
   b: StageBundle | null | undefined,
@@ -86,16 +107,8 @@ export function buildLimitText(
   stageIndex: number,
   cats: ReadonlyMap<number, Cat>,
 ): string {
-  const s = b?.schemes
-  if (!map?.limit || !b || !s) return ''
-  const theStar = effectiveStar - 1
-  const lim = new StageLimit()
-  for (const x of map.limit) {
-    const l = new StageLimit(x, s.lmGrp)
-    if ((l.star === -1 || l.star === theStar) && (l.sid === -1 || l.sid === stageIndex)) {
-      lim.combine(l)
-    }
-  }
+  const lim = combinedStageLimit(map, b, effectiveStar, stageIndex)
+  if (!lim || !b) return ''
   const parts: string[] = []
   if (lim.rare) parts.push('稀有度：' + getRarityString(b.rarities, lim.rare))
   if (lim.num) parts.push('最多可出戰角色數量：' + lim.num)

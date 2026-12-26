@@ -69,6 +69,8 @@ export function buildStageSearch(
   const searcher = new TextSearcher(q, {
     withDetails: true,
     fields: ['name', 'nameJp'],
+    // Simplified queries (e.g. "海贼猫") should also hit traditional stage names.
+    hansCrossSearch: true,
   }) as unknown as DetailedSearcher
   const groups = b.categories.default
   const out: SearchResultRow[] = []

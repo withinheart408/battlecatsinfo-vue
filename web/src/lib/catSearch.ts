@@ -72,7 +72,9 @@ export function createCatQueryMatcher(raw: string): CatQueryMatcher | null {
   if (!key) return null
   const qid = /^\d+$/.test(key) ? parseInt(key, 10) : null
   const canonicalKey = canonicalText(key)
-  const searcher = new TextSearcher(key)
+  // Matching and ranking both apply simplified/traditional mapping, so keep
+  // the regex matcher in sync regardless of the Beta setting.
+  const searcher = new TextSearcher(key, { hansCrossSearch: true })
 
   const matchesForm = (form: CatFormLike | null | undefined): boolean => {
     if (!form) return false

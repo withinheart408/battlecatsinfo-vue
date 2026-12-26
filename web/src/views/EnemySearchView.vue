@@ -111,7 +111,8 @@ const filteredResults = computed<EnemyRow[]>(() => {
   const results = sortedResults.value
   if (!key) return results
   const qid = /^\d+$/.test(key) ? parseInt(key, 10) : null
-  const searcher = new TextSearcher(key)
+  // Keep simplified Chinese queries working like the cat search page.
+  const searcher = new TextSearcher(key, { hansCrossSearch: true })
   return results.filter(r => r.form.id === qid || searcher.search(r.form))
 })
 

@@ -34,8 +34,17 @@ export interface SearchSection {
 export function buildSearchSections(q: string, data: SearchBundle): SearchSection[] {
   if (!q) return []
 
-  const searcher = new TextSearcher(q, { fields: ['name', 'jpName', 'nameJp', 'en', 'kr'] })
-  const translationSearcher = new TextSearcher(q, { fields: ['tw', 'jp', 'en', 'kr'] })
+  // Always map simplified Chinese input to its traditional variants, matching
+  // the cat search page so "海贼猫" finds "海賊貓" without toggling the Beta
+  // hansCrossSearch setting in localStorage.
+  const searcher = new TextSearcher(q, {
+    fields: ['name', 'jpName', 'nameJp', 'en', 'kr'],
+    hansCrossSearch: true,
+  })
+  const translationSearcher = new TextSearcher(q, {
+    fields: ['tw', 'jp', 'en', 'kr'],
+    hansCrossSearch: true,
+  })
 
   const catsFound = data.cats.filter(cat => {
     const tr = data.catTranslations.get(cat.i)
@@ -68,7 +77,10 @@ export function buildSearchSections(q: string, data: SearchBundle): SearchSectio
   const stagesFound = data.stages.filter(
     s => searcher.search(s) || matchedStageNames.has(s.name) || matchedStageNames.has(s.nameJp),
   )
-  const gachaSearcher = new TextSearcher(q, { fields: ['name', 'jp_name', 'en_name'] })
+  const gachaSearcher = new TextSearcher(q, {
+    fields: ['name', 'jp_name', 'en_name'],
+    hansCrossSearch: true,
+  })
   const gachasFound = data.gachas.filter(item => gachaSearcher.search(item))
   const collabsFound = data.collabs.filter(item => gachaSearcher.search(item))
 

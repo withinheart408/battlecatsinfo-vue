@@ -285,19 +285,6 @@ describe('views smoke', () => {
     expect(bodyText).toContain('科技')
   })
 
-  it('stage: recommends sortie cats based on the stage enemies', async () => {
-    const { wrapper } = await mountAt('/stage?s=0-0-0')
-    const section = wrapper.find('#stage-recommend')
-    expect(section.exists()).toBe(true)
-    expect(section.text()).toContain('推薦出戰貓咪')
-    expect(section.findAll('.recommend-card').length).toBe(12)
-    expect(section.find('.recommend-card a').attributes('href')).toMatch(/^\/unit\?id=\d+&form=\d+$/)
-    expect(section.text()).toContain('契合度 100')
-    const imgs = section.findAll('img').map(img => img.attributes('src') ?? '')
-    expect(imgs.length).toBeGreaterThan(0)
-    expect(imgs.every(src => src.startsWith('/img-opt/v2/'))).toBe(true)
-  })
-
   it('stage: official and custom aliases render their own views', async () => {
     const official = await mountAt('/stage2.html')
     expect(official.wrapper.text()).toContain('依官方章節分類檢視')

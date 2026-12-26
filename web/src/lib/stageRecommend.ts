@@ -482,12 +482,18 @@ function scoreAgainstEnemy(form: CatForm, plan: EnemyPlan): MatchScore {
   return { raw, reasons, abilityTags }
 }
 
+/** Minimum max-level base DPS for a cat to be recommended at all. */
+export const MIN_RECOMMEND_DPS = 3000
+
 function powerScore(form: CatForm): number {
   const dps = Number(form.dps) || 0
   const hp = Number(form.hp) || 0
-  const dpsScore = clamp01((Math.log10(Math.max(1, dps)) - 3.0) / 1.8)
-  const hpScore = clamp01((Math.log10(Math.max(1, hp)) - 3.5) / 1.8)
-  return 6 + 19 * (0.65 * dpsScore + 0.35 * hpScore)
+  // DPS is the dominant stat: 3,000 → 0, 25,000+ → 1 on a log scale.
+  const dpsScore = clamp01(
+    (Math.log10(Math.max(1, dps)) - Math.log10(3000)) / (Math.log10(25000) - Math.log10(3000)),
+  )
+  const hpScore = clamp01((Math.log10(Math.max(1, hp)) - 3.8) / 1.6)
+  return 8 + 26 * dpsScore + 8 * hpScore
 }
 
 const MAX_REASONS = 5
@@ -520,6 +526,16 @@ export function recommendStageCats(input: RecommendStageCatsInput): StageRecomme
     const { form, formIndex, level } = maxLevelForm(cat)
     if (!passesStageLimit(cat, form, limit)) continue
 
+    const stats = {
+      hp: Math.floor(Number(form.hp) || 0),
+      atk: Math.floor(Number(form.atkm) || 0),
+      dps: Math.floor(Number(form.dps) || 0),
+      range: Number(form.range) || 0,
+      price: Number(form.price) || 0,
+    }
+    // Low-DPS picks are rarely useful even with a perfect matchup.
+    if (stats.dps < MIN_RECOMMEND_DPS) continue
+
     let weightedSum = 0
     let coveredWeight = 0
     const reasonMap = new Map<string, ReasonHit>()
@@ -541,13 +557,6 @@ export function recommendStageCats(input: RecommendStageCatsInput): StageRecomme
     const coverage = coveredWeight / totalWeight
     const rawScore = averageMatch + coverage * 10 + powerScore(form)
 
-    const stats = {
-      hp: Math.floor(Number(form.hp) || 0),
-      atk: Math.floor(Number(form.atkm) || 0),
-      dps: Math.floor(Number(form.dps) || 0),
-      range: Number(form.range) || 0,
-      price: Number(form.price) || 0,
-    }
     const reasons = [...reasonMap.values()]
       .sort((a, b) => a.priority - b.priority)
       .slice(0, MAX_REASONS)

@@ -11,7 +11,7 @@ import {
   type Enemy,
 } from '@/domain/generated/unit.mjs'
 import { StageLimit } from '@/lib/stage'
-import { recommendStageCats, type StageEnemyRef } from '@/lib/stageRecommend'
+import { MIN_RECOMMEND_DPS, recommendStageCats, type StageEnemyRef } from '@/lib/stageRecommend'
 
 let cats: Cat[] = []
 let enemyList: Enemy[] = []
@@ -101,7 +101,10 @@ describe('stage cat recommendations', () => {
     const beast = enemyList.find(enemy => (Number(enemy.trait) || 0) & TB_BEAST)!
     const slayer = cats.find(cat => {
       const form = cat.forms[cat.forms.length - 1]
-      return form?.ab && Object.hasOwn(form.ab, AB_BSTHUNT)
+      if (!form?.ab || !Object.hasOwn(form.ab, AB_BSTHUNT)) return false
+      const leveled = form.clone()
+      leveled.level = Math.min(60, Math.max(1, Number(cat.maxLevel) || 60))
+      return Number(leveled.dps) >= MIN_RECOMMEND_DPS
     })!
     const result = recommendStageCats({
       cats: [slayer],
@@ -132,6 +135,20 @@ describe('stage cat recommendations', () => {
     })
     expect(open.items[0]!.reasons).toContain('停止控場')
     expect(immune.items[0]!.reasons).not.toContain('停止控場')
+  })
+
+  it('filters out low-DPS cats even when their matchup is strong', () => {
+    // 14001001 used to put 舞獅貓 (DPS 2,588) at #1 via 超獸特效 and red/white targeting.
+    const result = recommendStageCats({
+      cats,
+      enemies: enemyById,
+      stageEnemies: stageEnemiesFor(14001001),
+    })
+    expect(result.items.length).toBeGreaterThan(0)
+    expect(result.items.every(item => item.stats.dps >= MIN_RECOMMEND_DPS)).toBe(true)
+    expect(result.items.some(item => item.catId === 730)).toBe(false)
+    // The top pick now has both a solid matchup and meaningful DPS.
+    expect(result.items[0]!.stats.dps).toBeGreaterThanOrEqual(6000)
   })
 
   it('returns nothing when no enemy can be resolved', () => {
